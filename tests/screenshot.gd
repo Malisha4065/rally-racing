@@ -1,6 +1,6 @@
 extends Node
 ## Lets the autopilot drive the real game, then saves pictures and frame times.
-## Run: godot --path . res://tests/screenshot.tscn -- <folder> <start m> [views] [preset 0-3]
+## Run: godot --path . res://tests/screenshot.tscn -- <folder> <start m> [views] [preset 0-3] [codriver mode 0-3]
 
 
 func _ready() -> void:
@@ -11,6 +11,8 @@ func _ready() -> void:
 	if args.size() > 3:
 		game.set_quality(int(args[3]))
 	await game.loaded
+	if args.size() > 4:
+		game.codriver.mode = int(args[4])
 	print("loaded in %.1f s" % ((Time.get_ticks_msec() - started) / 1000.0))
 	var from := float(args[1])
 	game.is_loaded = false
@@ -20,6 +22,7 @@ func _ready() -> void:
 	game.is_loaded = true
 	game.car.place(game.stage.pose_at(from))
 	game.camera.snap()
+	game.codriver.restart(game.stage.progress)
 	game.get_children().filter(func(n: Node) -> bool: return n is PlayerDriver)[0].queue_free()
 	game.add_child(Autopilot.new(game.car, game.stage.path))
 

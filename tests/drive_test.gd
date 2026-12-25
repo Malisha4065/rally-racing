@@ -26,6 +26,17 @@ func _ready() -> void:
 	pilot.distance = from
 	add_child(pilot)
 
+	var codriver := Codriver.new(_stage.path)
+	codriver.mode = Codriver.Mode.OFF
+	codriver.restart(from)
+	add_child(codriver)
+	var late := PackedStringArray()
+	var calls := [0]
+	codriver.called.connect(func(note: PaceNote) -> void:
+		calls[0] += 1
+		if note.at < pilot.distance:
+			late.append(" ".join(note.words())))
+
 	var time := 0.0
 	var off_road := 0.0
 	var airborne := 0.0
@@ -43,6 +54,7 @@ func _ready() -> void:
 		if get_tree().paused:
 			continue
 		time += 1.0 / 120.0
+		codriver.advance(pilot.distance, car.linear_velocity.length(), 1.0 / 120.0)
 		var place := _stage.path.locate(car.global_position.x, car.global_position.z)
 		widest = maxf(widest, place.x)
 		off_road += 1.0 / 120.0 if place.x > _stage.def.half_width + 0.5 else 0.0
@@ -60,6 +72,8 @@ func _ready() -> void:
 	_check("little time off the road (%.1f s)" % off_road, off_road < time * 0.06)
 	_check("never rolls (%.2f)" % lowest_up, lowest_up > 0.6)
 	_check("never falls through the ground (%.2f m)" % deepest, deepest > -0.6)
+	_check("codriver read %d notes in time (%d missed, late: %s)" % [calls[0], codriver.missed, late],
+			calls[0] > 10 and codriver.missed == 0 and late.is_empty())
 	get_tree().paused = false
 	print("RESULT: ", "PASS" if _failures == 0 else "%d FAILED" % _failures)
 	get_tree().quit(_failures)

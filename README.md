@@ -22,6 +22,8 @@ Open the folder in Godot 4.8, or run `godot --path .`
 | Change gearbox mode | G | - |
 | Change camera | C | Y |
 | Wipers | T | - |
+| Codriver: voice, icons or off | N | - |
+| Codriver calls earlier or later | B | - |
 | Change graphics quality | V | - |
 | Reset car | R | Back |
 | Quit | Esc | - |
@@ -34,6 +36,18 @@ Press G to switch between:
 - **Manual sequential:** you shift with E and Q, the clutch is automatic.
 - **Manual with clutch:** hold the clutch to shift. Let it out too fast and the engine stalls.
 
+## Pacenotes
+
+The codriver reads each corner before you reach it: a direction and a number.
+**1** is very slow, **6** is almost flat out, and a **hairpin** turns right back.
+
+- **long / short:** the corner goes on for longer, or is over sooner, than usual.
+- **tightens / opens:** the corner changes to the next number part-way round.
+- **crest / jump:** you can't see over it, or the car may leave the ground.
+- **into / and:** the next note follows at once, or very shortly.
+- **a number like "eighty":** metres to the next note.
+- **caution:** a slow corner that is easy to miss.
+
 ## Graphics quality
 
 V cycles through Low, Medium (default), High and Ultra, and the choice is saved.
@@ -45,6 +59,13 @@ dedicated graphics card.
 ```
 flatpak run org.blender.Blender -b --factory-startup -P "$PWD/blender/make_forest.py"
 flatpak run org.blender.Blender -b --factory-startup -P "$PWD/blender/make_skarn.py"
+```
+
+The voice clips come from [Piper](https://github.com/rhasspy/piper), an offline
+speech tool, and the Cori voice (see CREDITS.md):
+
+```
+tools/make_codriver_voice.py <piper program> <en_GB-cori-high.onnx>
 ```
 
 ## Tests

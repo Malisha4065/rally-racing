@@ -17,6 +17,8 @@ const KEYS := {
 	"reset_car": [KEY_R],
 	"quality": [KEY_V],
 	"wipers": [KEY_T],
+	"codriver_mode": [KEY_N],
+	"codriver_timing": [KEY_B],
 	"quit": [KEY_ESCAPE],
 }
 
