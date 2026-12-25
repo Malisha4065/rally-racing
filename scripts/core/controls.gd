@@ -15,6 +15,7 @@ const KEYS := {
 	"gearbox_mode": [KEY_G],
 	"camera": [KEY_C],
 	"reset_car": [KEY_R],
+	"quality": [KEY_V],
 	"quit": [KEY_ESCAPE],
 }
 

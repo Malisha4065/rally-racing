@@ -10,6 +10,7 @@ jobs_list=(
 	"stage-2:res://tests/stage_test.tscn -- 2"
 	"stage-3:res://tests/stage_test.tscn -- 3"
 	"stage-99:res://tests/stage_test.tscn -- 99"
+	"forest:--fixed-fps 120 res://tests/forest_test.tscn"
 	"drive-a:--fixed-fps 120 res://tests/drive_test.tscn -- 0 2550"
 	"drive-b:--fixed-fps 120 res://tests/drive_test.tscn -- 2500 5050"
 	"drive-c:--fixed-fps 120 res://tests/drive_test.tscn -- 5000 7550"
@@ -32,5 +33,7 @@ run_one() {
 	rm -f "$log"
 	return $status
 }
+# Registers new scripts and assets first; quick when nothing changed.
+timeout 110 godot --headless --path . --import >/dev/null 2>&1
 export -f run_one
 printf '%s\n' "${jobs_list[@]}" | grep -E "${1:-.}" | xargs -d '\n' -P 4 -I{} bash -c 'run_one "$1"' _ {}

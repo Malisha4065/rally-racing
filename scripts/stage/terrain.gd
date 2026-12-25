@@ -6,7 +6,6 @@ extends Node3D
 const GRID := 64  ## Quads along each side of a tile.
 const LEAF := 128.0  ## Smallest tile, giving 2 m quads.
 const ROOT := 2048.0
-const SPLIT := 1.25  ## Split tiles closer than this many tile widths.
 const MAX_JOBS := 4
 const UPLOADS_PER_FRAME := 2
 ## Terrain is pushed down under the road mesh, which covers it.
@@ -27,6 +26,7 @@ class Tile:
 var path: StagePath
 var material: Material
 var view_distance := 3000.0
+var split := 1.0  ## Split tiles closer than this many tile widths.
 
 var _tiles := {}
 var _wanted := {}
@@ -90,7 +90,7 @@ func _visit(origin: Vector2, size: float, at: Vector2) -> bool:
 		return true
 	var key := Vector3i(roundi(origin.x / size), roundi(origin.y / size), int(size))
 	var tile: Tile = _tiles.get(key)
-	if size > LEAF and distance < size * SPLIT:
+	if size > LEAF and distance < size * split:
 		var half := size * 0.5
 		var ready := true
 		var before := _wanted.keys()

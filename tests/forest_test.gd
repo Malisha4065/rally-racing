@@ -1,0 +1,98 @@
+extends Node3D
+## Checks tree placement along the stage and that trees stop a car.
+## Run: godot --headless --fixed-fps 120 --path . res://tests/forest_test.tscn
+
+var _failures := 0
+
+
+func _ready() -> void:
+	var stage := Stage.new(StageDef.new())
+	add_child(stage)
+	var forest := stage.forest
+	var path := stage.path
+
+	var trees := 0
+	var closest := INF
+	var closest_prop := INF
+	var piles := 0
+	var seen := {}
+	var step := 400.0
+	var distance := path.start_distance()
+	while distance < path.finish_distance():
+		var at := path.sample(distance)
+		var key := Vector2i((Vector2(at.x, at.z) / Forest.TILE).floor())
+		distance += step
+		if seen.has(key):
+			continue
+		seen[key] = true
+		var tile := _plan(forest, key)
+		for block: Array in tile.trunks:
+			for trunk: Vector4 in block:
+				trees += 1
+				closest = minf(closest, path.locate(trunk.x, trunk.z).x)
+		for solid: Array in tile.solids:
+			closest_prop = minf(closest_prop, path.locate(solid[1].origin.x, solid[1].origin.z).x)
+			piles += 1 if solid[0] == "log_pile" else 0
+	print("%d big trees in %d roadside tiles, %d log piles" % [trees, seen.size(), piles])
+	_check("plenty of trees", trees > seen.size() * 120)
+	_check("no trunk on the road (closest %.1f m from centre)" % closest, closest > path.def.half_width + 2.0)
+	_check("no rock, stump or log on the road (closest %.1f m)" % closest_prop, closest_prop > path.def.half_width + 2.5)
+	var key: Vector2i = seen.keys()[3]
+	_check("same stage, same trees", _plan(forest, key).pictures == _plan(forest, key).pictures)
+
+	# Drive a car straight at a tree trunk near the start.
+	var from := path.start_distance()
+	await stage.load_around(from)
+	var viewer := path.sample(from)
+	for i in 30:
+		stage.stream(viewer)
+		await get_tree().physics_frame
+	var target := Vector4.ZERO
+	var best := INF
+	for tile: Forest.Tile in forest._tiles.values():
+		if tile.node == null:
+			continue
+		for block: Array in tile.trunks:
+			for trunk: Vector4 in block:
+				var gap := Vector2(trunk.x - viewer.x, trunk.z - viewer.z).length()
+				if gap < best:
+					best = gap
+					target = trunk
+	var tree := Vector3(target.x, 0, target.z)
+	var place := path.locate(tree.x, tree.z)
+	var start := path.sample(place.y * StagePath.SPACING)
+	var toward := (tree - Vector3(start.x, 0, start.z)).normalized()
+	var car := Car.new()
+	add_child(car)
+	car.gearbox.set_mode(Gearbox.Mode.SEQUENTIAL)
+	car.place(Transform3D(Basis.looking_at(toward, Vector3.UP), start - toward * 2.0 + Vector3.UP * 0.4))
+	car.linear_velocity = toward * 14.0
+	for wheel in car.wheels:
+		wheel.spin = 14.0 / car.spec.wheel_radius
+	var hardest := 0.0
+	var last := 14.0
+	for i in 180:
+		stage.stream(viewer)
+		await get_tree().physics_frame
+		var speed := car.linear_velocity.length()
+		hardest = maxf(hardest, last - speed)
+		last = speed
+	_check("hitting a tree stops the car (lost %.1f m/s in one step)" % hardest, hardest > 4.0)
+	_check("car does not pass through (%.1f m short)" % (Vector2(car.global_position.x, car.global_position.z)
+			.distance_to(Vector2(tree.x, tree.z))),
+			(car.global_position - Vector3(start.x, car.global_position.y, start.z)).dot(toward) < place.x + 0.5)
+	print("RESULT: ", "PASS" if _failures == 0 else "%d FAILED" % _failures)
+	get_tree().quit(_failures)
+
+
+func _plan(forest: Forest, key: Vector2i) -> Forest.Tile:
+	var tile := Forest.Tile.new()
+	tile.origin = Vector2(key) * Forest.TILE
+	forest._plan_tile(tile, key)
+	return tile
+
+
+func _check(what: String, ok: bool) -> void:
+	if not ok:
+		_failures += 1
+	print("  ok   " if ok else "  FAIL ", what)

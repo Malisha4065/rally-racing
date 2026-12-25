@@ -1,0 +1,60 @@
+shader_type spatial;
+render_mode cull_disabled;
+// Leaves, needles and grass. COLOR: R = occlusion, G = wind, B = random.
+// Instances outside [show_from, show_to) metres from the viewer collapse, so
+// each plant picks its own level of detail.
+
+uniform sampler2D atlas : source_color, filter_linear_mipmap, repeat_disable;
+uniform vec3 viewer;
+uniform float show_from = 0.0;
+uniform float show_to = 10000.0;
+uniform float fade_length = 0.0;
+uniform float wind = 0.22;
+uniform float brightness = 1.0;
+uniform bool is_grass = false;
+
+varying float tint;
+
+void vertex() {
+	vec3 origin = MODEL_MATRIX[3].xyz;
+	float away = distance(origin.xz, viewer.xz);
+	float size = away >= (IN_SHADOW_PASS ? 0.0 : show_from) && away < show_to ? 1.0 : 0.0;
+	if (fade_length > 0.0) {
+		size *= 1.0 - smoothstep(show_to - fade_length, show_to, away);
+	}
+	VERTEX *= size;
+	vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float gust = 0.6 + 0.4 * sin(TIME * 0.7 + origin.x * 0.05 + origin.z * 0.03);
+	vec2 sway = vec2(
+		sin(TIME * 1.7 + world.x * 0.35 + world.y * 0.5),
+		cos(TIME * 1.3 + world.z * 0.35 + world.y * 0.4)) * gust;
+	// Instances are only turned and scaled evenly, so this undoes the matrix.
+	mat3 turn = mat3(MODEL_MATRIX);
+	vec3 local_sway = (vec3(sway.x, 0.0, sway.y) * turn) / dot(turn[0], turn[0]);
+	VERTEX += local_sway * COLOR.g * wind * 0.35 * size;
+	tint = INSTANCE_CUSTOM.y;
+}
+
+void fragment() {
+	vec3 color;
+	if (is_grass) {
+		vec3 fresh = mix(vec3(0.075, 0.115, 0.022), vec3(0.17, 0.165, 0.055), tint * 0.7 + COLOR.b * 0.3);
+		color = fresh * mix(0.45, 1.35, UV.y);
+	} else {
+		vec4 texel = texture(atlas, UV);
+		// Smaller mip levels lose coverage, which would thin distant trees.
+		float level = textureQueryLod(atlas, UV).x;
+		ALPHA = texel.a * (1.0 + max(level, 0.0) * 0.12);
+		ALPHA_SCISSOR_THRESHOLD = 0.5;
+		color = texel.rgb * mix(vec3(0.82, 0.88, 0.85), vec3(1.15, 1.08, 0.9), tint);
+	}
+	color *= brightness * (0.85 + 0.3 * COLOR.b);
+	ALBEDO = color * mix(0.55, 1.0, COLOR.r);
+	AO = COLOR.r;
+	AO_LIGHT_AFFECT = 0.35;
+	ROUGHNESS = 0.75;
+	SPECULAR = 0.2;
+	BACKLIGHT = color * 0.55;
+	// Keep the hand-made round normals on both sides of each card.
+	NORMAL = FRONT_FACING ? NORMAL : -NORMAL;
+}

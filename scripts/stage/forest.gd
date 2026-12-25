@@ -1,0 +1,426 @@
+class_name Forest
+extends Node3D
+## Streams trees, undergrowth, rocks and logs around the viewer.
+## Every tree has an exact spot that all levels of detail and the collision
+## share. Placement runs on worker threads.
+
+const TILE := 128.0
+const BLOCK := 32.0  ## Trees are grouped into 4 x 4 blocks per tile.
+const BLOCKS := 4
+const SPACING := 4.4  ## Average gap between trees.
+const THIN_FROM := 550.0  ## Beyond this only part of the trees are drawn.
+const SOLID_WITHIN := 80.0
+const PLANT_SPACING := 0.62
+const MAX_JOBS := 3
+const BUILDS_PER_FRAME := 2
+const TRUNK_LAYER := 2
+
+class Tile:
+	var origin := Vector2.ZERO
+	var pictures := PackedFloat32Array()
+	var count := 0
+	var blocks: Array = []  ## Per block: one buffer per kind of tree.
+	var trunks: Array = []  ## Per block: Vector4(position, radius).
+	var props := {}  ## Mesh name -> buffer.
+	var solids: Array = []  ## [shape kind, Transform3D]
+	var task := -1
+	var node: Node3D
+	var distant: MultiMeshInstance3D
+
+class Plants:
+	var origin := Vector2.ZERO
+	var buffers := {}
+	var task := -1
+	var node: Node3D
+
+var path: StagePath
+var kit := ForestKit.new()
+var view_distance := 1300.0
+
+var _tiles := {}
+var _plants := {}
+var _near := {}  ## Block -> nodes with full-detail trees.
+var _mid := {}
+var _bodies := {}  ## Block -> physics body.
+var _shapes := {}
+var _running := 0
+var _groves := FastNoiseLite.new()
+var _species := FastNoiseLite.new()
+
+
+func _init(stage_path: StagePath) -> void:
+	path = stage_path
+	_groves.seed = path.def.seed_value + 20
+	_groves.frequency = 1.0 / 130.0
+	_species.seed = path.def.seed_value + 21
+	_species.frequency = 1.0 / 320.0
+
+
+func _exit_tree() -> void:
+	for job: RefCounted in _tiles.values() + _plants.values():
+		if job.task >= 0:
+			WorkerThreadPool.wait_for_task_completion(job.task)
+	for body: RID in _bodies.values():
+		PhysicsServer3D.free_rid(body)
+	_bodies.clear()
+
+
+## Loads what is needed around a viewer position. Call every frame.
+func stream(viewer: Vector3) -> void:
+	kit.set_viewer(viewer)
+	var at := Vector2(viewer.x, viewer.z)
+	_finish_jobs()
+	_stream_plants(at)
+	_stream_tiles(at)
+	_stream_blocks(_near, at, kit.near_to, "_near")
+	_stream_blocks(_mid, at, kit.mid_to, "_mid")
+	_stream_solids(at)
+
+
+func set_ranges(near: float, mid: float, plants: float, trees: float) -> void:
+	kit.set_ranges(near, mid, plants)
+	view_distance = trees
+
+
+func is_ready_near(viewer: Vector3) -> bool:
+	var at := Vector2(viewer.x, viewer.z)
+	for key: Vector2i in _cells(at, 450.0, TILE):
+		if not _tiles.has(key) or _tiles[key].node == null:
+			return false
+	for key: Vector2i in _cells(at, kit.plants_to, BLOCK):
+		if not _plants.has(key) or _plants[key].node == null:
+			return false
+	return true
+
+
+func _cells(at: Vector2, reach: float, size: float) -> Array[Vector2i]:
+	var result: Array[Vector2i] = []
+	var low := Vector2i(((at - Vector2.ONE * reach) / size).floor())
+	var high := Vector2i(((at + Vector2.ONE * reach) / size).floor())
+	for x in range(low.x, high.x + 1):
+		for y in range(low.y, high.y + 1):
+			if _gap(at, Vector2(x, y) * size, size) <= reach:
+				result.append(Vector2i(x, y))
+	return result
+
+
+func _gap(at: Vector2, origin: Vector2, size: float) -> float:
+	return at.distance_to(at.clamp(origin, origin + Vector2.ONE * size))
+
+
+# --- Trees --------------------------------------------------------------------
+
+func _stream_tiles(at: Vector2) -> void:
+	for key: Vector2i in _tiles.keys():
+		var tile: Tile = _tiles[key]
+		if tile.task >= 0:
+			continue
+		var gap := _gap(at, tile.origin, TILE)
+		if gap > view_distance + TILE:
+			tile.node.queue_free()
+			_tiles.erase(key)
+			continue
+		# Buffers are in random order, so drawing fewer thins evenly.
+		var share := clampf(1.0 - (gap - THIN_FROM) / 900.0, 0.4, 1.0)
+		var shown := int(tile.count * share)
+		if tile.distant and absi(tile.distant.multimesh.visible_instance_count - shown) > 12:
+			tile.distant.multimesh.visible_instance_count = shown
+	if _running >= MAX_JOBS:
+		return
+	var missing := _cells(at, view_distance, TILE).filter(func(k: Vector2i) -> bool: return not _tiles.has(k))
+	missing.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		return _gap(at, Vector2(a) * TILE, TILE) < _gap(at, Vector2(b) * TILE, TILE))
+	for key: Vector2i in missing:
+		if _running >= MAX_JOBS:
+			return
+		var tile := Tile.new()
+		tile.origin = Vector2(key) * TILE
+		_tiles[key] = tile
+		_running += 1
+		tile.task = WorkerThreadPool.add_task(_plan_tile.bind(tile, key))
+
+
+## Runs on a worker thread.
+func _plan_tile(tile: Tile, key: Vector2i) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(Vector3i(key.x, key.y, path.def.seed_value))
+	for i in BLOCKS * BLOCKS:
+		tile.blocks.append([PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array()])
+		tile.trunks.append([])
+	var keep_out := path.def.half_width + 2.4
+	var side_count := int(TILE / SPACING)
+	var pictures: Array[PackedFloat32Array] = []
+	for i in side_count * side_count:
+		var x := tile.origin.x + (i % side_count + rng.randf()) * SPACING
+		var z := tile.origin.y + (floorf(float(i) / side_count) + rng.randf()) * SPACING
+		var chance := rng.randf()
+		var grove := _groves.get_noise_2d(x, z)
+		var ground := path.ground(x, z)
+		var side := ground.y
+		if side < keep_out:
+			continue
+		var density := smoothstep(-0.42, -0.16, grove) * 0.86 + 0.04
+		density *= lerpf(0.45, 1.0, smoothstep(keep_out, keep_out + 6.0, side))
+		var small := rng.randf() < (0.4 if side < keep_out + 5.0 or density < 0.4 else 0.12)
+		if chance > density + (0.14 if small else 0.0):
+			continue
+		var is_pine := _species.get_noise_2d(x, z) + rng.randf_range(-0.35, 0.35) > 0.12
+		var kind := (2 if is_pine and not small else 0) + rng.randi() % 2
+		var size := rng.randf_range(0.2, 0.5) if small else rng.randf_range(0.78, 1.18)
+		var at := Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * size), Vector3(x, ground.x - 0.08, z))
+		var tint := rng.randf()
+		var block := clampi(int((x - tile.origin.x) / BLOCK), 0, BLOCKS - 1) \
+				+ clampi(int((z - tile.origin.y) / BLOCK), 0, BLOCKS - 1) * BLOCKS
+		_append(tile.blocks[block][kind], at, kind, tint, 0.0)
+		var picture := PackedFloat32Array()
+		_append(picture, at, kind, tint, kit.tree_heights[kind])
+		pictures.append(picture)
+		if not small:
+			tile.trunks[block].append(Vector4(x, ground.x, z, 0.2 * size))
+	for i in range(pictures.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var swap := pictures[i]
+		pictures[i] = pictures[j]
+		pictures[j] = swap
+	for picture in pictures:
+		tile.pictures.append_array(picture)
+	tile.count = pictures.size()
+	_plan_props(tile, rng, keep_out)
+
+
+func _plan_props(tile: Tile, rng: RandomNumberGenerator, keep_out: float) -> void:
+	for i in 22:
+		var spot := tile.origin + Vector2(rng.randf(), rng.randf()) * TILE
+		var ground := path.ground(spot.x, spot.y)
+		if ground.y < keep_out + 0.8:
+			continue
+		var at := Transform3D(Basis(Vector3.UP, rng.randf() * TAU), Vector3(spot.x, ground.x, spot.y))
+		if i < 14:
+			var size := 0.25 + 1.1 * pow(rng.randf(), 2.5)
+			at.basis = at.basis.scaled(Vector3.ONE * size)
+			at.origin.y += size * 0.12
+			_add_prop(tile, "rock_" + "abc"[rng.randi() % 3], at, rng.randf())
+			if size > 0.45:
+				tile.solids.append(["rock", at])
+		else:
+			_add_prop(tile, "stump", at, rng.randf())
+			tile.solids.append(["stump", at])
+	# Now and then, a stack of felled logs beside the road.
+	for attempt in 40:
+		var spot := tile.origin + Vector2(rng.randf(), rng.randf()) * TILE
+		var place := path.locate(spot.x, spot.y)
+		if place.x < keep_out + 2.6 or place.x > keep_out + 4.5:
+			continue
+		if rng.randf() < 0.3:
+			var heading := path.value_at(path.headings, place.y * StagePath.SPACING)
+			var at := Transform3D(Basis(Vector3.UP, PI / 2 - heading),
+					Vector3(spot.x, path.ground(spot.x, spot.y).x - 0.1, spot.y))
+			_add_prop(tile, "log_pile", at, 0.5)
+			tile.solids.append(["log_pile", at])
+		break
+
+
+func _add_prop(tile: Tile, mesh: String, at: Transform3D, tint: float) -> void:
+	var buffer: PackedFloat32Array = tile.props.get(mesh, PackedFloat32Array())
+	_append(buffer, at, 0, tint, 0.0)
+	tile.props[mesh] = buffer
+
+
+## Adds one instance in the layout MultiMesh.buffer expects.
+static func _append(buffer: PackedFloat32Array, at: Transform3D, kind: int, tint: float, height: float) -> void:
+	var b := at.basis
+	var o := at.origin
+	buffer.append_array([b.x.x, b.y.x, b.z.x, o.x, b.x.y, b.y.y, b.z.y, o.y,
+			b.x.z, b.y.z, b.z.z, o.z, kind, tint, height, 0.0])
+
+
+func _finish_jobs() -> void:
+	var built := 0
+	for jobs: Dictionary in [_plants, _tiles]:
+		for job: RefCounted in jobs.values():
+			if built >= BUILDS_PER_FRAME:
+				return
+			if job.task < 0 or not WorkerThreadPool.is_task_completed(job.task):
+				continue
+			WorkerThreadPool.wait_for_task_completion(job.task)
+			job.task = -1
+			_running -= 1
+			built += 1
+			job.node = Node3D.new()
+			add_child(job.node)
+			if job is Tile:
+				_build_tile(job)
+			else:
+				for mesh: String in job.buffers:
+					_draw(job.node, kit.meshes[mesh], job.buffers[mesh], false)
+				job.buffers = {}
+
+
+func _build_tile(tile: Tile) -> void:
+	if tile.count > 0:
+		tile.distant = _draw(tile.node, kit.impostor, tile.pictures, false)
+		tile.pictures = PackedFloat32Array()
+	for mesh: String in tile.props:
+		_draw(tile.node, kit.meshes[mesh], tile.props[mesh], true).visibility_range_end = 230.0
+	tile.props = {}
+
+
+func _draw(parent: Node3D, mesh: Mesh, buffer: PackedFloat32Array, shadows: bool) -> MultiMeshInstance3D:
+	var many := MultiMesh.new()
+	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.use_custom_data = true
+	many.mesh = mesh
+	many.instance_count = buffer.size() / 16
+	many.buffer = buffer
+	var instance := MultiMeshInstance3D.new()
+	instance.multimesh = many
+	instance.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	if not shadows:
+		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(instance)
+	return instance
+
+
+## Tile and index of a block, or null if the tile is not loaded.
+func _tile_of(block: Vector2i) -> Tile:
+	var tile: Tile = _tiles.get(Vector2i((Vector2(block) / BLOCKS).floor()))
+	return tile if tile and tile.node else null
+
+
+func _stream_blocks(shown: Dictionary, at: Vector2, reach: float, suffix: String) -> void:
+	for key: Vector2i in shown.keys():
+		if _gap(at, Vector2(key) * BLOCK, BLOCK) > reach + 8.0:
+			shown[key].queue_free()
+			shown.erase(key)
+	var built := 0
+	for key in _cells(at, reach + 2.0, BLOCK):
+		if shown.has(key):
+			continue
+		var tile := _tile_of(key)
+		if tile == null:
+			continue
+		var holder := Node3D.new()
+		add_child(holder)
+		shown[key] = holder
+		var block: Array = tile.blocks[posmod(key.x, BLOCKS) + posmod(key.y, BLOCKS) * BLOCKS]
+		for kind in 4:
+			if not block[kind].is_empty():
+				# Simple trees also cast the shadows of the full-detail ones.
+				_draw(holder, kit.meshes[ForestKit.TREES[kind] + suffix], block[kind], suffix == "_mid")
+		built += 1
+		if built >= 3:
+			return
+
+
+# --- Undergrowth --------------------------------------------------------------
+
+func _stream_plants(at: Vector2) -> void:
+	for key: Vector2i in _plants.keys():
+		var plants: Plants = _plants[key]
+		if plants.task < 0 and _gap(at, plants.origin, BLOCK) > kit.plants_to + 20.0:
+			plants.node.queue_free()
+			_plants.erase(key)
+	for key in _cells(at, kit.plants_to + 12.0, BLOCK):
+		if _running >= MAX_JOBS:
+			return
+		if _plants.has(key):
+			continue
+		var plants := Plants.new()
+		plants.origin = Vector2(key) * BLOCK
+		_plants[key] = plants
+		_running += 1
+		plants.task = WorkerThreadPool.add_task(_plan_plants.bind(plants, key))
+
+
+## Runs on a worker thread.
+func _plan_plants(plants: Plants, key: Vector2i) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(Vector3i(key.x, key.y, path.def.seed_value + 5))
+	var buffers := {}
+	for mesh: String in ["grass_a", "grass_b", "fern", "shrub"]:
+		buffers[mesh] = PackedFloat32Array()
+	var side_count := int(BLOCK / PLANT_SPACING)
+	for i in side_count * side_count:
+		var x := plants.origin.x + (i % side_count + rng.randf()) * PLANT_SPACING
+		var z := plants.origin.y + (floorf(float(i) / side_count) + rng.randf()) * PLANT_SPACING
+		var pick := rng.randf()
+		# Grass likes the light beside the road, ferns the shade.
+		var side := path.locate(x, z).x
+		var light := 1.0 - smoothstep(6.0, 13.0, side)
+		var clump := _groves.get_noise_2d(x * 9.0, z * 9.0)
+		if side < path.def.half_width + 0.45:
+			continue
+		var mesh := ""
+		var size := rng.randf_range(0.7, 1.3)
+		if pick < 0.10 + 0.62 * light + clump * 0.25:
+			mesh = "grass_b" if rng.randf() < 0.22 and side > path.def.half_width + 1.4 else "grass_a"
+			size *= lerpf(0.65, 1.1, smoothstep(3.4, 5.5, side))
+		elif side > path.def.half_width + 1.6 and pick > 0.955 - clump * 0.05:
+			mesh = "fern" if clump > 0.0 else "shrub"
+		if mesh == "":
+			continue
+		var at := Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * size),
+				Vector3(x, path.ground(x, z).x - 0.02, z))
+		_append(buffers[mesh], at, 0, rng.randf(), 0.0)
+	for mesh: String in buffers.keys():
+		if not buffers[mesh].is_empty():
+			plants.buffers[mesh] = buffers[mesh]
+
+
+# --- Collision ----------------------------------------------------------------
+
+func _shape(kind: String, radius := 0.0) -> RID:
+	var key := kind if radius == 0.0 else "%s%.2f" % [kind, radius]
+	if not _shapes.has(key):
+		var shape: Shape3D
+		match kind:
+			"trunk":
+				shape = CylinderShape3D.new()
+				shape.radius = radius
+				shape.height = 7.0
+			"rock":
+				shape = SphereShape3D.new()
+				shape.radius = radius
+			"stump":
+				shape = CylinderShape3D.new()
+				shape.radius = 0.3
+				shape.height = 0.9
+			"log_pile":
+				shape = BoxShape3D.new()
+				shape.size = Vector3(4.9, 1.5, 2.2)
+		_shapes[key] = shape
+	return _shapes[key].get_rid()
+
+
+func _stream_solids(at: Vector2) -> void:
+	for key: Vector2i in _bodies.keys():
+		if _gap(at, Vector2(key) * BLOCK, BLOCK) > SOLID_WITHIN + 20.0:
+			PhysicsServer3D.free_rid(_bodies[key])
+			_bodies.erase(key)
+	for key in _cells(at, SOLID_WITHIN, BLOCK):
+		if _bodies.has(key):
+			continue
+		var tile := _tile_of(key)
+		if tile == null:
+			continue
+		var body := PhysicsServer3D.body_create()
+		PhysicsServer3D.body_set_mode(body, PhysicsServer3D.BODY_MODE_STATIC)
+		PhysicsServer3D.body_set_collision_layer(body, TRUNK_LAYER)
+		PhysicsServer3D.body_set_collision_mask(body, 0)
+		for trunk: Vector4 in tile.trunks[posmod(key.x, BLOCKS) + posmod(key.y, BLOCKS) * BLOCKS]:
+			PhysicsServer3D.body_add_shape(body, _shape("trunk", snappedf(trunk.w, 0.04)),
+					Transform3D(Basis.IDENTITY, Vector3(trunk.x, trunk.y + 3.0, trunk.z)))
+		var area := Rect2(Vector2(key) * BLOCK, Vector2.ONE * BLOCK)
+		for solid: Array in tile.solids:
+			var where: Transform3D = solid[1]
+			if not area.has_point(Vector2(where.origin.x, where.origin.z)):
+				continue
+			var radius := 0.0
+			if solid[0] == "rock":
+				radius = snappedf(where.basis.get_scale().x * 0.72, 0.1)
+				where.basis = Basis.IDENTITY
+			elif solid[0] == "log_pile":
+				where.origin.y += 0.75
+			PhysicsServer3D.body_add_shape(body, _shape(solid[0], radius), where)
+		PhysicsServer3D.body_set_space(body, get_world_3d().space)
+		_bodies[key] = body

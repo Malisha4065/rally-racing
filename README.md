@@ -21,6 +21,7 @@ Open the folder in Godot 4.8, or run `godot --path .`
 | Start engine | F | - |
 | Change gearbox mode | G | - |
 | Change camera | C | Y |
+| Change graphics quality | V | - |
 | Reset car | R | Back |
 | Quit | Esc | - |
 
@@ -32,9 +33,27 @@ Press G to switch between:
 - **Manual sequential:** you shift with E and Q, the clutch is automatic.
 - **Manual with clutch:** hold the clutch to shift. Let it out too fast and the engine stalls.
 
+## Graphics quality
+
+V cycles through Low, Medium (default), High and Ultra, and the choice is saved.
+Medium is meant for laptops with integrated graphics. High and Ultra need a
+dedicated graphics card.
+
+## Rebuilding the forest
+
+```
+flatpak run org.blender.Blender -b --factory-startup -P "$PWD/blender/make_forest.py"
+```
+
 ## Tests
 
 ```
 tests/run.sh          # everything, in parallel
 tests/run.sh stage    # only tests whose name matches
+tests/show.sh benchmark          # graphics timings, on screen
+tests/show.sh screenshot /tmp 1500   # autopilot drive with pictures
 ```
+
+## Credits
+
+See [CREDITS.md](CREDITS.md).

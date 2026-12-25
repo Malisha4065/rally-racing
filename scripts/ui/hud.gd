@@ -8,6 +8,8 @@ var _speed := Label.new()
 var _gear := Label.new()
 var _revs := ProgressBar.new()
 var _info := Label.new()
+var _message := ""
+var _message_time := 0.0
 
 
 func _init(target: Car, on_stage: Stage) -> void:
@@ -48,7 +50,13 @@ func _outline(label: Label) -> void:
 	label.add_theme_constant_override("outline_size", 6)
 
 
-func _process(_dt: float) -> void:
+func show_message(text: String) -> void:
+	_message = text
+	_message_time = 2.5
+
+
+func _process(dt: float) -> void:
+	_message_time -= dt
 	var gear := car.drivetrain.gear
 	_gear.text = "R" if gear < 0 else "N" if gear == 0 else str(gear)
 	_speed.text = "%d km/h" % roundi(car.linear_velocity.length() * 3.6)
@@ -58,6 +66,8 @@ func _process(_dt: float) -> void:
 
 
 func info_text() -> String:
+	if _message_time > 0.0:
+		return _message
 	if not car.drivetrain.running:
 		return "Engine stalled: hold clutch and press F"
 	if car.gearbox.grinding:

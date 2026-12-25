@@ -1,0 +1,30 @@
+shader_type spatial;
+// Bark with the same per-instance level of detail as the foliage.
+
+uniform sampler2D bark_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D bark_surface : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform vec3 viewer;
+uniform float show_from = 0.0;
+uniform float show_to = 10000.0;
+
+varying float tint;
+
+void vertex() {
+	tint = INSTANCE_CUSTOM.y;
+	float away = distance(MODEL_MATRIX[3].xz, viewer.xz);
+	VERTEX *= away >= (IN_SHADOW_PASS ? 0.0 : show_from) && away < show_to ? 1.0 : 0.0;
+}
+
+void fragment() {
+	vec4 bark = texture(bark_albedo, UV);
+	vec4 surface = texture(bark_surface, UV);
+	ALBEDO = bark.rgb * mix(0.55, 1.05, COLOR.r) * (0.85 + 0.3 * tint);
+	ROUGHNESS = surface.b;
+	AO = surface.a * COLOR.r;
+	SPECULAR = 0.25;
+	// Bark runs along the trunk, so its normal map only leans the surface.
+	vec2 bump = surface.rg * 2.0 - 1.0;
+	vec3 across = normalize(cross(NORMAL, normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz) + vec3(0.001)));
+	vec3 along = cross(across, NORMAL);
+	NORMAL = normalize(NORMAL + across * bump.x + along * bump.y);
+}

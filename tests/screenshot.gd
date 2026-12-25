@@ -1,6 +1,6 @@
 extends Node
 ## Lets the autopilot drive the real game, then saves pictures and frame times.
-## Run: godot --path . res://tests/screenshot.tscn -- <folder> <start m> [views]
+## Run: godot --path . res://tests/screenshot.tscn -- <folder> <start m> [views] [preset 0-3]
 
 
 func _ready() -> void:
@@ -8,6 +8,8 @@ func _ready() -> void:
 	var game: Node = load("res://scenes/main.tscn").instantiate()
 	add_child(game)
 	var started := Time.get_ticks_msec()
+	if args.size() > 3:
+		game.set_quality(int(args[3]))
 	await game.loaded
 	print("loaded in %.1f s" % ((Time.get_ticks_msec() - started) / 1000.0))
 	var from := float(args[1])
@@ -26,7 +28,7 @@ func _ready() -> void:
 	for view in views:
 		game.camera.view = int(view)
 		var time := 0.0
-		while time < 5.0:
+		while time < 3.5:
 			await get_tree().process_frame
 			var dt := get_process_delta_time()
 			time += dt

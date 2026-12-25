@@ -6,6 +6,7 @@ var def: StageDef
 var path: StagePath
 var terrain: Terrain
 var road: Road
+var forest: Forest
 var progress := 0.0  ## Metres along the road, including the run-up.
 
 
@@ -17,6 +18,8 @@ func _init(stage_def: StageDef) -> void:
 	road = Road.new(path, ground)
 	add_child(terrain)
 	add_child(road)
+	forest = Forest.new(path)
+	add_child(forest)
 	progress = path.start_distance()
 
 
@@ -26,6 +29,7 @@ func stream(viewer: Vector3) -> void:
 		progress = place.y * StagePath.SPACING
 	terrain.stream(viewer)
 	road.stream(progress)
+	forest.stream(viewer)
 
 
 ## True when the ground around a road position can hold a car.
@@ -38,7 +42,7 @@ func is_ready_at(distance: float) -> bool:
 func load_around(distance: float) -> void:
 	progress = distance
 	var viewer := path.sample(distance)
-	while not (is_ready_at(distance) and terrain.is_settled()):
+	while not (is_ready_at(distance) and terrain.is_settled() and forest.is_ready_near(viewer)):
 		stream(viewer)
 		await get_tree().process_frame
 

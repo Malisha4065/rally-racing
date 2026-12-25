@@ -1,0 +1,104 @@
+class_name ForestKit
+extends RefCounted
+## Loads the Blender plants and gives them their game materials.
+
+const TREES := ["spruce_a", "spruce_b", "pine_a", "pine_b"]
+
+var near_to := 26.0  ## Full-detail trees end here (metres).
+var mid_to := 135.0  ## Simpler trees end here, pictures take over.
+var plants_to := 58.0  ## Undergrowth fades out by here.
+var meshes := {}  ## Name -> Mesh with materials.
+var impostor: Mesh
+var tree_heights := PackedFloat32Array()  ## Impostor picture height per tree.
+
+var _materials := {}  ## Material -> which distance range it follows.
+
+
+func _init() -> void:
+	var scene: Node = load("res://assets/models/forest.glb").instantiate()
+	var rock := StandardMaterial3D.new()
+	rock.albedo_texture = load("res://assets/textures/rock_albedo.webp")
+	rock.uv1_triplanar = true
+	rock.uv1_scale = Vector3.ONE * 0.6
+	rock.roughness = 0.9
+	var wood := StandardMaterial3D.new()
+	wood.albedo_color = Color(0.62, 0.45, 0.27)
+	wood.roughness = 0.85
+	for part: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
+		var mesh: ArrayMesh = part.mesh.duplicate()
+		var role := "plants"
+		if part.name.ends_with("_near"):
+			role = "near"
+		elif part.name.ends_with("_mid"):
+			role = "mid"
+		for i in mesh.get_surface_count():
+			match part.mesh.surface_get_material(i).resource_name:
+				"foliage", "grass":
+					var is_grass: bool = part.mesh.surface_get_material(i).resource_name == "grass"
+					var leaves := _shader("foliage", role)
+					leaves.set_shader_parameter("atlas", load("res://assets/textures/foliage.png"))
+					leaves.set_shader_parameter("is_grass", is_grass)
+					if role == "plants":
+						leaves.set_shader_parameter("fade_length", 18.0)
+						leaves.set_shader_parameter("wind", 0.3)
+					mesh.surface_set_material(i, leaves)
+				"bark":
+					var bark := _shader("trunk", "props" if role == "plants" else role)
+					bark.set_shader_parameter("bark_albedo", load("res://assets/textures/bark_albedo.webp"))
+					bark.set_shader_parameter("bark_surface", load("res://assets/textures/bark_surface.webp"))
+					mesh.surface_set_material(i, bark)
+				"rock":
+					mesh.surface_set_material(i, rock)
+				"wood":
+					mesh.surface_set_material(i, wood)
+		meshes[String(part.name)] = mesh
+	scene.free()
+
+	for tree: String in TREES:
+		tree_heights.append(_picture_height(meshes[tree + "_near"]))
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.5, 1.0)
+	quad.center_offset = Vector3(0.0, 0.5, 0.0)
+	var pictures := _shader("impostor", "far")
+	pictures.set_shader_parameter("pictures", load("res://assets/textures/impostors.png"))
+	quad.material = pictures
+	impostor = quad
+	set_ranges(near_to, mid_to, plants_to)
+
+
+## Same rule as frame_height() in blender/make_forest.py.
+func _picture_height(mesh: Mesh) -> float:
+	var top := 0.0
+	var reach := 0.0
+	for i in mesh.get_surface_count():
+		for vertex: Vector3 in mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
+			top = maxf(top, vertex.y)
+			reach = maxf(reach, Vector2(vertex.x, vertex.z).length())
+	return maxf(top, reach * 2.0) * 1.01
+
+
+func _shader(file: String, role: String) -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = load("res://shaders/%s.gdshader" % file)
+	_materials[material] = role
+	return material
+
+
+func set_ranges(near: float, mid: float, plants: float) -> void:
+	near_to = near
+	mid_to = mid
+	plants_to = plants
+	for material: ShaderMaterial in _materials:
+		var span := Vector2(0.0, 10000.0)
+		match _materials[material]:
+			"near": span = Vector2(0.0, near)
+			"mid": span = Vector2(near, mid)
+			"far": span = Vector2(mid, 10000.0)
+			"plants": span = Vector2(0.0, plants)
+		material.set_shader_parameter("show_from", span.x)
+		material.set_shader_parameter("show_to", span.y)
+
+
+func set_viewer(viewer: Vector3) -> void:
+	for material: ShaderMaterial in _materials:
+		material.set_shader_parameter("viewer", viewer)

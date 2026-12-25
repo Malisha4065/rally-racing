@@ -7,12 +7,16 @@ var stage: Stage
 var car: Car
 var camera: CarCamera
 var is_loaded := false
+var quality := Quality.saved()
+var _sky := DaySky.new()
+var _hud: Hud
 
 
 func _ready() -> void:
-	add_child(DaySky.new())
+	add_child(_sky)
 	stage = Stage.new(StageDef.new())
 	add_child(stage)
+	set_quality(quality)
 	car = Car.new()
 	car.surface_lookup = stage.path.surface_at
 	car.freeze = true
@@ -22,7 +26,8 @@ func _ready() -> void:
 	add_child(camera)
 	camera.make_current()
 	camera.snap()
-	add_child(Hud.new(car, stage))
+	_hud = Hud.new(car, stage)
+	add_child(_hud)
 	await stage.load_around(stage.path.start_distance())
 	car.freeze = false
 	car.place(stage.start_pose())
@@ -39,6 +44,11 @@ func _process(_dt: float) -> void:
 		reset_car()
 
 
+func set_quality(level: Quality.Level) -> void:
+	quality = level
+	Quality.apply(level, get_viewport(), _sky, stage.terrain, stage.forest)
+
+
 func reset_car() -> void:
 	car.place(stage.pose_at(stage.progress))
 	camera.snap()
@@ -47,5 +57,9 @@ func reset_car() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("quit"):
 		get_tree().quit()
+	elif event.is_action_pressed("quality"):
+		set_quality((quality + 1) % Quality.Level.size() as Quality.Level)
+		Quality.save(quality)
+		_hud.show_message("Graphics: " + Quality.NAMES[quality])
 	elif event.is_action_pressed("reset_car") and is_loaded:
 		reset_car()

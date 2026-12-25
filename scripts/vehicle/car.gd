@@ -78,6 +78,8 @@ func _init(car_spec: CarSpec = null) -> void:
 
 func _ready() -> void:
 	_ray.exclude = [get_rid()]
+	_ray.collision_mask = 1  # Wheels roll on the ground, not on tree trunks.
+	collision_mask = 1 | Forest.TRUNK_LAYER
 	add_child(CarPlaceholder.new(self))
 
 
