@@ -12,6 +12,7 @@ const THIN_FROM := 550.0  ## Beyond this only part of the trees are drawn.
 const SOLID_WITHIN := 80.0
 const PLANT_SPACING := 0.62
 const MAX_JOBS := 3
+const LOADING_JOBS := 16
 const BUILDS_PER_FRAME := 2
 const TRUNK_LAYER := 2
 
@@ -35,6 +36,7 @@ class Plants:
 
 var path: StagePath
 var kit := ForestKit.new()
+var hurry := false  ## While loading: ignore the per-frame limits.
 var view_distance := 1300.0
 
 var _tiles := {}
@@ -125,13 +127,13 @@ func _stream_tiles(at: Vector2) -> void:
 		var shown := int(tile.count * share)
 		if tile.distant and absi(tile.distant.multimesh.visible_instance_count - shown) > 12:
 			tile.distant.multimesh.visible_instance_count = shown
-	if _running >= MAX_JOBS:
+	if _running >= (LOADING_JOBS if hurry else MAX_JOBS):
 		return
 	var missing := _cells(at, view_distance, TILE).filter(func(k: Vector2i) -> bool: return not _tiles.has(k))
 	missing.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
 		return _gap(at, Vector2(a) * TILE, TILE) < _gap(at, Vector2(b) * TILE, TILE))
 	for key: Vector2i in missing:
-		if _running >= MAX_JOBS:
+		if _running >= (LOADING_JOBS if hurry else MAX_JOBS):
 			return
 		var tile := Tile.new()
 		tile.origin = Vector2(key) * TILE
@@ -238,7 +240,7 @@ func _finish_jobs() -> void:
 	var built := 0
 	for jobs: Dictionary in [_plants, _tiles]:
 		for job: RefCounted in jobs.values():
-			if built >= BUILDS_PER_FRAME:
+			if built >= BUILDS_PER_FRAME and not hurry:
 				return
 			if job.task < 0 or not WorkerThreadPool.is_task_completed(job.task):
 				continue
@@ -308,7 +310,7 @@ func _stream_blocks(shown: Dictionary, at: Vector2, reach: float, suffix: String
 				# Simple trees also cast the shadows of the full-detail ones.
 				_draw(holder, kit.meshes[ForestKit.TREES[kind] + suffix], block[kind], suffix == "_mid")
 		built += 1
-		if built >= 3:
+		if built >= 3 and not hurry:
 			return
 
 
@@ -321,7 +323,7 @@ func _stream_plants(at: Vector2) -> void:
 			plants.node.queue_free()
 			_plants.erase(key)
 	for key in _cells(at, kit.plants_to + 12.0, BLOCK):
-		if _running >= MAX_JOBS:
+		if _running >= (LOADING_JOBS if hurry else MAX_JOBS):
 			return
 		if _plants.has(key):
 			continue

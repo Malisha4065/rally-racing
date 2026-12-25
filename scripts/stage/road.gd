@@ -7,6 +7,7 @@ const STEP := 1.0  ## Metres between rows.
 const BEHIND := 250.0
 const AHEAD := 800.0
 const MAX_JOBS := 2
+const LOADING_JOBS := 8
 const REACH := 12.0  ## How far the mesh extends to each side.
 
 class Piece:
@@ -18,6 +19,7 @@ class Piece:
 
 var path: StagePath
 var material: Material
+var hurry := false  ## While loading: ignore the per-frame limits.
 var _pieces := {}
 var _offsets := PackedFloat32Array()
 
@@ -48,7 +50,7 @@ func stream(distance: float) -> void:
 	for index: int in _pieces.keys():
 		var piece: Piece = _pieces[index]
 		if piece.task >= 0:
-			if built or not WorkerThreadPool.is_task_completed(piece.task):
+			if (built and not hurry) or not WorkerThreadPool.is_task_completed(piece.task):
 				running += 1
 				continue
 			WorkerThreadPool.wait_for_task_completion(piece.task)
@@ -62,7 +64,7 @@ func stream(distance: float) -> void:
 	var here := clampi(int(distance / PIECE), from, to)
 	for ring in to - from + 1:
 		for index: int in [here + ring, here - ring]:
-			if running >= MAX_JOBS:
+			if running >= (LOADING_JOBS if hurry else MAX_JOBS):
 				return
 			if index < from or index > to or _pieces.has(index):
 				continue

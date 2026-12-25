@@ -2,6 +2,8 @@ class_name Stage
 extends Node3D
 ## A complete stage: road, terrain and queries about where the car is on it.
 
+const LOADING_SLICE := 60  ## Milliseconds of loading work per frame.
+
 var def: StageDef
 var path: StagePath
 var terrain: Terrain
@@ -43,9 +45,26 @@ func is_ready_at(distance: float) -> bool:
 func load_around(distance: float) -> void:
 	progress = distance
 	var viewer := path.sample(distance)
-	while not (is_ready_at(distance) and terrain.is_settled() and forest.is_ready_near(viewer)):
-		stream(viewer)
+	_hurry(true)
+	# Works for a slice of time per frame, not a number of pieces, so a slow or
+	# hidden window does not make loading take many times longer.
+	while not _is_loaded_around(distance, viewer):
+		var slice_end := Time.get_ticks_msec() + LOADING_SLICE
+		while Time.get_ticks_msec() < slice_end and not _is_loaded_around(distance, viewer):
+			stream(viewer)
+			OS.delay_msec(1)
 		await get_tree().process_frame
+	_hurry(false)
+
+
+func _is_loaded_around(distance: float, viewer: Vector3) -> bool:
+	return is_ready_at(distance) and terrain.is_settled() and forest.is_ready_near(viewer)
+
+
+func _hurry(on: bool) -> void:
+	terrain.hurry = on
+	road.hurry = on
+	forest.hurry = on
 
 
 func start_pose() -> Transform3D:

@@ -7,6 +7,7 @@ const GRID := 64  ## Quads along each side of a tile.
 const LEAF := 128.0  ## Smallest tile, giving 2 m quads.
 const ROOT := 2048.0
 const MAX_JOBS := 4
+const LOADING_JOBS := 16
 const UPLOADS_PER_FRAME := 2
 ## Terrain is pushed down under the road mesh, which covers it.
 const SUNK_WITHIN := 7.5
@@ -25,6 +26,7 @@ class Tile:
 
 var path: StagePath
 var material: Material
+var hurry := false  ## While loading: ignore the per-frame limits.
 var view_distance := 3000.0
 var split := 1.0  ## Split tiles closer than this many tile widths.
 
@@ -111,7 +113,7 @@ func _visit(origin: Vector2, size: float, at: Vector2) -> bool:
 
 
 func _start_jobs(at: Vector2) -> void:
-	if _running >= MAX_JOBS:
+	if _running >= (LOADING_JOBS if hurry else MAX_JOBS):
 		return
 	var missing: Array[Vector3i] = []
 	for key: Vector3i in _wanted:
@@ -120,7 +122,7 @@ func _start_jobs(at: Vector2) -> void:
 	missing.sort_custom(func(a: Vector3i, b: Vector3i) -> bool:
 		return _centre(a).distance_squared_to(at) < _centre(b).distance_squared_to(at))
 	for key in missing:
-		if _running >= MAX_JOBS:
+		if _running >= (LOADING_JOBS if hurry else MAX_JOBS):
 			return
 		var tile := Tile.new()
 		tile.key = key
@@ -187,7 +189,7 @@ func _compute(tile: Tile) -> void:
 func _collect_finished() -> void:
 	var uploads := 0
 	for tile: Tile in _tiles.values():
-		if tile.task < 0 or uploads >= UPLOADS_PER_FRAME:
+		if tile.task < 0 or (uploads >= UPLOADS_PER_FRAME and not hurry):
 			continue
 		if not WorkerThreadPool.is_task_completed(tile.task):
 			continue
