@@ -12,7 +12,7 @@ const PRESETS: Array[Dictionary] = [
 	{"scale": 0.5, "msaa": Viewport.MSAA_DISABLED, "ssao": false, "glow": false, "splits": 1,
 		"shadow_size": 1024, "shadow_reach": 28.0, "soft": 0, "near": 8.0, "mid": 40.0, "plants": 26.0, "trees": 650.0},
 	{"scale": 0.6, "msaa": Viewport.MSAA_DISABLED, "ssao": false, "glow": false, "splits": 2,
-		"shadow_size": 2048, "shadow_reach": 60.0, "soft": 0, "near": 12.0, "mid": 48.0, "plants": 34.0, "trees": 900.0},
+		"shadow_size": 2048, "shadow_reach": 60.0, "soft": 0, "near": 10.0, "mid": 60.0, "plants": 34.0, "trees": 900.0},
 	{"scale": 1.0, "msaa": Viewport.MSAA_2X, "ssao": true, "glow": true, "splits": 4,
 		"shadow_size": 4096, "shadow_reach": 120.0, "soft": 2, "near": 26.0, "mid": 135.0, "plants": 58.0, "trees": 1300.0},
 	{"scale": 1.0, "msaa": Viewport.MSAA_4X, "ssao": true, "glow": true, "splits": 4,

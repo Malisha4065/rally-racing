@@ -1,13 +1,11 @@
 shader_type spatial;
 render_mode cull_disabled;
+#include "lod_blend.gdshaderinc"
 // Leaves, needles and grass. COLOR: R = occlusion, G = wind, B = random.
 // Instances outside [show_from, show_to) metres from the viewer collapse, so
 // each plant picks its own level of detail.
 
 uniform sampler2D atlas : source_color, filter_linear_mipmap, repeat_disable;
-uniform vec3 viewer;
-uniform float show_from = 0.0;
-uniform float show_to = 10000.0;
 uniform float fade_length = 0.0;
 uniform float wind = 0.22;
 uniform float brightness = 1.0;
@@ -18,7 +16,8 @@ varying float tint;
 void vertex() {
 	vec3 origin = MODEL_MATRIX[3].xyz;
 	float away = distance(origin.xz, viewer.xz);
-	float size = away >= (IN_SHADOW_PASS ? 0.0 : show_from) && away < show_to ? 1.0 : 0.0;
+	lod_range = pick_lod(away, IN_SHADOW_PASS);
+	float size = lod_range.y > lod_range.x ? 1.0 : 0.0;
 	if (fade_length > 0.0) {
 		size *= 1.0 - smoothstep(show_to - fade_length, show_to, away);
 	}
@@ -36,6 +35,9 @@ void vertex() {
 }
 
 void fragment() {
+	if (grain_hidden(FRAGCOORD.xy, lod_range)) {
+		discard;
+	}
 	vec3 color;
 	if (is_grass) {
 		vec3 fresh = mix(vec3(0.075, 0.115, 0.022), vec3(0.17, 0.165, 0.055), tint * 0.7 + COLOR.b * 0.3);

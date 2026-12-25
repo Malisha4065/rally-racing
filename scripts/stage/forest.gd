@@ -9,6 +9,11 @@ const BLOCK := 32.0  ## Trees are grouped into 4 x 4 blocks per tile.
 const BLOCKS := 4
 const SPACING := 4.4  ## Average gap between trees.
 const THIN_FROM := 550.0  ## Beyond this only part of the trees are drawn.
+const AHEAD_OF_VIEW := 60.0  ## Trees load this much before they can be seen.
+## 3D trees are built this much before they show. Little for the detailed ones,
+## as the graphics chip has to work on them even while they are hidden.
+const NEAR_AHEAD := 3.0
+const MID_AHEAD := 6.0
 const SOLID_WITHIN := 80.0
 const PLANT_SPACING := 0.62
 const MAX_JOBS := 3
@@ -74,19 +79,19 @@ func stream(viewer: Vector3) -> void:
 	_finish_jobs()
 	_stream_plants(at)
 	_stream_tiles(at)
-	_stream_blocks(_near, at, kit.near_to, "_near")
-	_stream_blocks(_mid, at, kit.mid_to, "_mid")
+	_stream_blocks(_near, at, kit.near_to, NEAR_AHEAD, "_near")
+	_stream_blocks(_mid, at, kit.mid_to, MID_AHEAD, "_mid")
 	_stream_solids(at)
 
 
 func set_ranges(near: float, mid: float, plants: float, trees: float) -> void:
-	kit.set_ranges(near, mid, plants)
+	kit.set_ranges(near, mid, plants, trees)
 	view_distance = trees
 
 
 func is_ready_near(viewer: Vector3) -> bool:
 	var at := Vector2(viewer.x, viewer.z)
-	for key: Vector2i in _cells(at, 450.0, TILE):
+	for key: Vector2i in _cells(at, view_distance, TILE):
 		if not _tiles.has(key) or _tiles[key].node == null:
 			return false
 	for key: Vector2i in _cells(at, kit.plants_to, BLOCK):
@@ -122,14 +127,14 @@ func _stream_tiles(at: Vector2) -> void:
 			tile.node.queue_free()
 			_tiles.erase(key)
 			continue
-		# Buffers are in random order, so drawing fewer thins evenly.
-		var share := clampf(1.0 - (gap - THIN_FROM) / 900.0, 0.4, 1.0)
-		var shown := int(tile.count * share)
-		if tile.distant and absi(tile.distant.multimesh.visible_instance_count - shown) > 12:
+		# Skips trees the shader hides anyway. Buffers are in random order, so
+		# drawing fewer thins evenly.
+		var shown := ceili(tile.count * shown_share(gap))
+		if tile.distant and tile.distant.multimesh.visible_instance_count != shown:
 			tile.distant.multimesh.visible_instance_count = shown
 	if _running >= (LOADING_JOBS if hurry else MAX_JOBS):
 		return
-	var missing := _cells(at, view_distance, TILE).filter(func(k: Vector2i) -> bool: return not _tiles.has(k))
+	var missing := _cells(at, view_distance + AHEAD_OF_VIEW, TILE).filter(func(k: Vector2i) -> bool: return not _tiles.has(k))
 	missing.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
 		return _gap(at, Vector2(a) * TILE, TILE) < _gap(at, Vector2(b) * TILE, TILE))
 	for key: Vector2i in missing:
@@ -140,6 +145,11 @@ func _stream_tiles(at: Vector2) -> void:
 		_tiles[key] = tile
 		_running += 1
 		tile.task = WorkerThreadPool.add_task(_plan_tile.bind(tile, key))
+
+
+## Part of the trees drawn at a distance. Same rule as in impostor.gdshader.
+static func shown_share(away: float) -> float:
+	return clampf(1.0 - (away - THIN_FROM) / 900.0, 0.4, 1.0)
 
 
 ## Runs on a worker thread.
@@ -184,7 +194,9 @@ func _plan_tile(tile: Tile, key: Vector2i) -> void:
 		var swap := pictures[i]
 		pictures[i] = pictures[j]
 		pictures[j] = swap
-	for picture in pictures:
+	for i in pictures.size():
+		var picture := pictures[i]
+		picture[15] = float(i) / pictures.size()  # Decides which are left out far away.
 		tile.pictures.append_array(picture)
 	tile.count = pictures.size()
 	_plan_props(tile, rng, keep_out)
@@ -289,13 +301,13 @@ func _tile_of(block: Vector2i) -> Tile:
 	return tile if tile and tile.node else null
 
 
-func _stream_blocks(shown: Dictionary, at: Vector2, reach: float, suffix: String) -> void:
+func _stream_blocks(shown: Dictionary, at: Vector2, reach: float, ahead: float, suffix: String) -> void:
 	for key: Vector2i in shown.keys():
-		if _gap(at, Vector2(key) * BLOCK, BLOCK) > reach + 8.0:
+		if _gap(at, Vector2(key) * BLOCK, BLOCK) > reach + ahead + 6.0:
 			shown[key].queue_free()
 			shown.erase(key)
 	var built := 0
-	for key in _cells(at, reach + 2.0, BLOCK):
+	for key in _cells(at, reach + ahead, BLOCK):
 		if shown.has(key):
 			continue
 		var tile := _tile_of(key)

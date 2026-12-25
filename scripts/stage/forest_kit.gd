@@ -5,6 +5,7 @@ extends RefCounted
 const TREES := ["spruce_a", "spruce_b", "pine_a", "pine_b"]
 
 var near_to := 26.0  ## Full-detail trees end here (metres).
+var far_to := 1300.0  ## Distant trees have faded out by here.
 var mid_to := 135.0  ## Simpler trees end here, pictures take over.
 var plants_to := 58.0  ## Undergrowth fades out by here.
 var meshes := {}  ## Name -> Mesh with materials.
@@ -63,7 +64,7 @@ func _init() -> void:
 	pictures.set_shader_parameter("pictures", load("res://assets/textures/impostors.png"))
 	quad.material = pictures
 	impostor = quad
-	set_ranges(near_to, mid_to, plants_to)
+	set_ranges(near_to, mid_to, plants_to, far_to)
 
 
 ## Same rule as frame_height() in blender/make_forest.py.
@@ -84,19 +85,31 @@ func _shader(file: String, role: String) -> ShaderMaterial:
 	return material
 
 
-func set_ranges(near: float, mid: float, plants: float) -> void:
+func set_ranges(near: float, mid: float, plants: float, far: float) -> void:
 	near_to = near
 	mid_to = mid
 	plants_to = plants
+	far_to = far
+	var near_blend := near * 0.3
+	var mid_blend := mid * 0.3
 	for material: ShaderMaterial in _materials:
-		var span := Vector2(0.0, 10000.0)
+		var span := Vector2(0.0, 100000.0)
+		var blend := Vector2.ONE
 		match _materials[material]:
-			"near": span = Vector2(0.0, near)
-			"mid": span = Vector2(near, mid)
-			"far": span = Vector2(mid, 10000.0)
+			"near":
+				span = Vector2(0.0, near)
+				blend = Vector2(1.0, near_blend)
+			"mid":
+				span = Vector2(near, mid)
+				blend = Vector2(near_blend, mid_blend)
+			"far":
+				span = Vector2(mid, far)
+				blend = Vector2(mid_blend, far * 0.2)
 			"plants": span = Vector2(0.0, plants)
 		material.set_shader_parameter("show_from", span.x)
 		material.set_shader_parameter("show_to", span.y)
+		material.set_shader_parameter("blend_from", blend.x)
+		material.set_shader_parameter("blend_to", blend.y)
 
 
 func set_viewer(viewer: Vector3) -> void:

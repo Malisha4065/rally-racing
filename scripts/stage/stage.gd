@@ -2,7 +2,8 @@ class_name Stage
 extends Node3D
 ## A complete stage: road, terrain and queries about where the car is on it.
 
-const LOADING_SLICE := 60  ## Milliseconds of loading work per frame.
+const LOADING_SLICE := 60  ## Milliseconds of loading work per frame, or more
+const LONGEST_SLICE := 400  ## when the window is only drawn now and then.
 
 var def: StageDef
 var path: StagePath
@@ -48,12 +49,15 @@ func load_around(distance: float) -> void:
 	_hurry(true)
 	# Works for a slice of time per frame, not a number of pieces, so a slow or
 	# hidden window does not make loading take many times longer.
+	var waited := 0
 	while not _is_loaded_around(distance, viewer):
-		var slice_end := Time.get_ticks_msec() + LOADING_SLICE
+		var slice_end := Time.get_ticks_msec() + clampi(waited, LOADING_SLICE, LONGEST_SLICE)
 		while Time.get_ticks_msec() < slice_end and not _is_loaded_around(distance, viewer):
 			stream(viewer)
 			OS.delay_msec(1)
+		waited = Time.get_ticks_msec()
 		await get_tree().process_frame
+		waited = Time.get_ticks_msec() - waited
 	_hurry(false)
 
 

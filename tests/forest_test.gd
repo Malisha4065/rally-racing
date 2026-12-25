@@ -44,9 +44,41 @@ func _ready() -> void:
 	var from := path.start_distance()
 	await stage.load_around(from)
 	var viewer := path.sample(from)
+	var absent := 0
+	var tiles := forest._cells(Vector2(viewer.x, viewer.z), forest.view_distance, Forest.TILE)
+	for tile_key in tiles:
+		if not forest._tiles.has(tile_key) or forest._tiles[tile_key].node == null:
+			absent += 1
+	_check("every tree in view is there before the start (%d of %d tiles missing)" % [absent, tiles.size()], absent == 0)
+	var ordered := true
+	for tile: Forest.Tile in forest._tiles.values():
+		if tile.distant:
+			var buffer := tile.distant.multimesh.buffer
+			for i in tile.count:
+				ordered = ordered and absf(buffer[i * 16 + 15] - float(i) / tile.count) < 0.01
+			break
+	_check("far trees are left out in the order the shader expects", ordered)
 	for i in 30:
 		stage.stream(viewer)
 		await get_tree().physics_frame
+
+	# Fly along the road at 200 km/h, 60 frames a second.
+	forest.set_ranges(10.0, 60.0, 34.0, 900.0)
+	for i in 60:
+		stage.stream(viewer)
+	var gaps := 0
+	for i in 600:
+		var spot := path.sample(from + i * 0.93)
+		stage.stream(spot)
+		await get_tree().process_frame
+		for level: Array in [[forest._near, 10.0], [forest._mid, 60.0]]:
+			for block in forest._cells(Vector2(spot.x, spot.z), level[1], Forest.BLOCK):
+				gaps += 0 if level[0].has(block) else 1
+	_check("3D trees are always ready before the swap (%d late)" % gaps, gaps == 0)
+	await stage.load_around(from)
+	for i in 60:
+		stage.stream(viewer)
+
 	var target := Vector4.ZERO
 	var best := INF
 	for tile: Forest.Tile in forest._tiles.values():
