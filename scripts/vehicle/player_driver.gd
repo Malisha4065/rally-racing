@@ -14,6 +14,7 @@ func _physics_process(dt: float) -> void:
 	car.throttle = lerpf(car.throttle, Input.get_action_strength("throttle"), rise)
 	car.brake = lerpf(car.brake, Input.get_action_strength("brake"), rise)
 	car.handbrake = Input.get_action_strength("handbrake")
+	car.clutch = move_toward(car.clutch, Input.get_action_strength("clutch"), dt * 6.0)
 
 	var wanted := Input.get_axis("steer_left", "steer_right")
 	var speed := absf(car.forward_speed())
@@ -29,6 +30,10 @@ func _physics_process(dt: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("shift_up"):
-		car.drivetrain.request_gear(car.drivetrain.gear + 1)
+		car.gearbox.shift(1)
 	elif event.is_action_pressed("shift_down"):
-		car.drivetrain.request_gear(car.drivetrain.gear - 1)
+		car.gearbox.shift(-1)
+	elif event.is_action_pressed("gearbox_mode"):
+		car.gearbox.cycle_mode()
+	elif event.is_action_pressed("starter"):
+		car.gearbox.start_engine()

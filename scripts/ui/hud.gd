@@ -17,7 +17,9 @@ func _init(target: Car) -> void:
 	add_child(root)
 	var panel := VBoxContainer.new()
 	panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	panel.offset_left = -290
+	panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	panel.offset_left = -330
 	panel.offset_top = -180
 	panel.offset_right = -30
 	panel.offset_bottom = -30
@@ -54,4 +56,8 @@ func _process(_dt: float) -> void:
 
 
 func info_text() -> String:
-	return Surface.DATA[car.wheels[2].surface].name
+	if not car.drivetrain.running:
+		return "Engine stalled: hold clutch and press F"
+	if car.gearbox.grinding:
+		return "Press the clutch to shift"
+	return "%s  |  %s" % [Gearbox.NAMES[car.gearbox.mode], Surface.DATA[car.wheels[2].surface].name]

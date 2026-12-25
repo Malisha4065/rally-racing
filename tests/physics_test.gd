@@ -19,6 +19,7 @@ func _measure(surface: int) -> void:
 	var car := Car.new()
 	car.surface_lookup = func(_p: Vector3) -> int: return surface
 	add_child(car)
+	car.gearbox.set_mode(Gearbox.Mode.SEQUENTIAL)
 	car.place(Transform3D(Basis.IDENTITY, Vector3(0, 0.05, 0)))
 	await _wait(2.0)
 	_check("ride height settles (m)", car.global_position.y, -0.03, 0.03)

@@ -23,6 +23,7 @@ class Wheel:
 
 var spec: CarSpec
 var drivetrain: Drivetrain
+var gearbox: Gearbox
 var wheels: Array[Wheel] = []
 var steer_angle := 0.0
 
@@ -31,17 +32,22 @@ var throttle := 0.0
 var brake := 0.0
 var steer := 0.0
 var handbrake := 0.0
+var clutch := 0.0
 
 ## Returns the Surface.Type at a world position.
 var surface_lookup := func(_position: Vector3) -> int: return Surface.Type.GRAVEL
 
 var _sag := 0.0
+## Pedals after the gearbox has interpreted them (swapped in auto reverse).
+var _drive_pedal := 0.0
+var _brake_pedal := 0.0
 var _ray := PhysicsRayQueryParameters3D.new()
 
 
 func _init(car_spec: CarSpec = null) -> void:
 	spec = car_spec if car_spec else CarSpec.new()
 	drivetrain = Drivetrain.new(spec)
+	gearbox = Gearbox.new(drivetrain)
 	mass = spec.mass
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
 	center_of_mass = spec.centre_of_mass
@@ -108,7 +114,10 @@ func place(at: Transform3D) -> void:
 
 
 func _physics_process(dt: float) -> void:
-	drivetrain.tick(dt, throttle)
+	var pedals := gearbox.update(dt, throttle, brake, clutch, forward_speed())
+	_drive_pedal = pedals.x
+	_brake_pedal = pedals.y
+	drivetrain.tick(dt, _drive_pedal)
 	steer_angle = -steer * deg_to_rad(spec.max_steer_degrees)
 	_update_suspension()
 	_update_tyres(dt)
@@ -189,7 +198,7 @@ func _update_tyres(dt: float) -> void:
 			grip[i] = Surface.DATA[wheel.surface].grip * sensitivity * wheel.load
 
 	for _n in SUBSTEPS:
-		var drive := drivetrain.step(h, throttle, spins)
+		var drive := drivetrain.step(h, _drive_pedal, spins)
 		for i in 4:
 			var wheel := wheels[i]
 			var surface: Dictionary = Surface.DATA[wheel.surface]
@@ -213,7 +222,7 @@ func _update_tyres(dt: float) -> void:
 				wheel.slip = 0.0
 
 			var bias := spec.brake_front_bias if wheel.is_front else 1.0 - spec.brake_front_bias
-			var braking := brake * spec.brake_torque * bias * 0.5
+			var braking := _brake_pedal * spec.brake_torque * bias * 0.5
 			if not wheel.is_front:
 				braking += handbrake * spec.handbrake_torque * 0.5
 			braking += surface.drag * wheel.load * radius
