@@ -1,6 +1,6 @@
 extends Node3D
 ## Photographs a parked car from several sides.
-## Run: tests/show.sh showroom <folder> [dirt 0-1]
+## Run: tests/show.sh showroom <folder> [dirt 0-1] [crashed]
 
 const SHOTS := {  ## name: [camera, target, field of view]
 	"front": [Vector3(-3.3, 1.35, -4.0), Vector3(0, 0.62, -0.2), 38.0],
@@ -24,6 +24,10 @@ func _ready() -> void:
 	car.place(Transform3D(Basis.IDENTITY, Vector3(0, 0.02, 0)))
 	car.model.dirt = float(args[1]) if args.size() > 1 else 0.0
 	car.throttle = 0.0
+	if args.size() > 2:
+		car.damage.take(Vector3(-0.55, 0.6, -2.0), Vector3(0.2, 0, 1).normalized(), 15.0)
+		car.damage.take(Vector3(0.9, 0.65, 0.9), Vector3(-1, 0, 0.1).normalized(), 9.0)
+		car.damage.take(Vector3(-0.85, 0.9, -0.5), Vector3(1, 0, 0.2).normalized(), 8.0)
 	car.model.set_inside(true)
 	car.gearbox.set_mode(Gearbox.Mode.SEQUENTIAL)
 	var camera := Camera3D.new()

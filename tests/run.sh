@@ -15,6 +15,7 @@ jobs_list=(
 	"codriver-b:res://tests/codriver_test.tscn -- 2 3 99"
 	"sound:--fixed-fps 120 res://tests/sound_test.tscn"
 	"run:--fixed-fps 120 res://tests/run_test.tscn"
+	"damage:--fixed-fps 120 res://tests/damage_test.tscn"
 	"forest:--fixed-fps 120 res://tests/forest_test.tscn"
 	"drive-a:--fixed-fps 120 res://tests/drive_test.tscn -- 0 2550"
 	"drive-b:--fixed-fps 120 res://tests/drive_test.tscn -- 2500 5050"
@@ -32,7 +33,7 @@ run_one() {
 		sleep 0.2
 	done
 	wait "$pid"; status=$?
-	grep -q "RESULT: PASS" "$log" && ! grep -q "SCRIPT ERROR" "$log" && status=0 || status=1
+	grep -q "RESULT: PASS" "$log" && ! grep -qE "SCRIPT ERROR|SHADER ERROR" "$log" && status=0 || status=1
 	{ echo "== $name: $([ $status = 0 ] && echo PASS || echo FAILED)"
 	  grep -vE "^$|Godot Engine" "$log"; } | flock /tmp cat
 	rm -f "$log"

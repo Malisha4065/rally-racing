@@ -75,6 +75,9 @@ func _init(target: Car) -> void:
 	for part: String in _parts:
 		if part not in ["Body", "Details", "Wheel"]:
 			_parts[part].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for part: String in ["Body", "Details", "Glass", "Cockpit"]:
+		_parts[part].set_instance_shader_parameter("can_dent", 1.0)
+	car.damage.changed.connect(_show_damage)
 	for i in 4:
 		_add_wheel(car.wheels[i], i % 2 == 0)
 	_parts.Wheel.free()
@@ -136,8 +139,34 @@ func set_inside(inside: bool) -> void:
 	dash.set_process(inside)
 
 
+func _show_damage() -> void:
+	var spots := []
+	var pushes := []
+	for i in Damage.MAX_DENTS:
+		if i < car.damage.dents.size():
+			var dent: Dictionary = car.damage.dents[i]
+			spots.append(Vector4(dent.spot.x, dent.spot.y, dent.spot.z, dent.radius))
+			pushes.append(Vector4(dent.push.x, dent.push.y, dent.push.z, dent.strength))
+		else:
+			spots.append(Vector4(0, 0, 0, 1))
+			pushes.append(Vector4.ZERO)
+	for look: String in _materials:
+		if look != "screen":
+			_materials[look].set_shader_parameter("dent_count", car.damage.dents.size())
+			_materials[look].set_shader_parameter("dent_spot", spots)
+			_materials[look].set_shader_parameter("dent_push", pushes)
+	var lit := 1.0 if car.damage.front < 0.55 else 0.0
+	for lamp: String in ["headlight", "daylight"]:
+		_materials[lamp].set_shader_parameter("glow_strength", GLOWS[lamp][1] * lit)
+
+
 func toggle_wipers() -> void:
 	wiping = not wiping
+
+
+func wash() -> void:
+	dirt = 0.0
+	_materials.paint.set_shader_parameter("dirt", 0.0)
 
 
 func wiper_moving() -> bool:

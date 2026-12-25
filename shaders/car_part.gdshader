@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled;
+#include "car_dents.gdshaderinc"
 // Everything on the car that is not paint or glass.
 // COLOR.r = baked occlusion.
 
@@ -12,14 +13,21 @@ uniform int weave = 0; // 0 plain, 1 carbon fibre, 2 suede
 
 varying vec3 spot;
 varying vec3 facing;
+varying float crushed;
 
 void vertex() {
 	spot = VERTEX;
 	facing = abs(NORMAL);
+	float crush;
+	VERTEX = dented(VERTEX, crush);
+	crushed = crush;
 }
 
 void fragment() {
 	vec3 base = color;
+	if (crushed > 0.02) {
+		NORMAL = folded(NORMAL, VERTEX, VIEW, crushed);
+	}
 	float rough = roughness;
 	if (weave > 0) {
 		vec2 p = facing.y > 0.6 ? spot.xz : (facing.x > 0.6 ? spot.zy : spot.xy);

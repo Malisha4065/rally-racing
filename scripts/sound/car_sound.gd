@@ -10,7 +10,6 @@ const SHOTS := {"pop": 6, "blowoff": 3, "shift": 3, "stone": 8, "thump": 3, "cra
 const GEAR_TEETH := 21.0
 const FINAL_TEETH := 13.0
 const WHINE_PITCH := 1000.0  ## Hz of the recorded whine.
-const CRASH_FORCE := 55.0  ## m/s2 sideways that only hitting something causes.
 
 var car: Car
 var inside := false
@@ -34,7 +33,6 @@ var _was_grinding := false
 var _was_running := true
 var _was_limited := false
 var _was_wiping := false
-var _last_velocity := Vector3.ZERO
 var _crash_wait := 0.0
 var _quiet := 1.0  ## Seconds to ignore knocks after the car is placed.
 var _air_time := 0.0
@@ -61,6 +59,7 @@ func _init(target: Car) -> void:
 	_shots.bus = SoundBuses.CAR
 	add_child(_shots)
 	car.placed.connect(_on_placed)
+	car.hit.connect(_on_hit)
 
 
 func _player(stream: AudioStream, bus: StringName) -> AudioStreamPlayer:
@@ -88,9 +87,18 @@ func set_inside(now_inside: bool) -> void:
 
 func _on_placed() -> void:
 	_quiet = 0.8
-	_last_velocity = Vector3.ZERO
 	_air_time = 0.0
 	_pop_time = 0.0
+
+
+func _on_hit(_point: Vector3, push: Vector3, speed: float) -> void:
+	if _quiet > 0.0 or _crash_wait > 0.0:
+		return
+	_crash_wait = 0.3
+	if push.y > 0.7:
+		_shoot("thump", clampf(speed / 7.0, 0.3, 1.0))
+	else:
+		_shoot("crash", clampf(remap(speed, 1.5, 14.0, 0.22, 1.0), 0.22, 1.0))
 
 
 func _shoot(shot: String, volume: float, pitch := 1.0, choice := -1) -> void:
@@ -161,14 +169,8 @@ func _follow_gearbox() -> void:
 
 func _follow_knocks(dt: float) -> void:
 	var speed := car.linear_velocity.length()
-	var change := (car.linear_velocity - _last_velocity) / dt
-	_last_velocity = car.linear_velocity
 	_crash_wait -= dt
 	_thump_wait -= dt
-	var flat := change.slide(car.global_basis.y).length()
-	if flat > CRASH_FORCE and _crash_wait <= 0.0 and _quiet <= 0.0:
-		_shoot("crash", clampf(remap(flat, CRASH_FORCE, 700.0, 0.3, 1.0), 0.3, 1.0))
-		_crash_wait = 0.35
 
 	var in_air := car.wheels.all(func(w: Car.Wheel) -> bool: return not w.grounded)
 	var deepest := 0.0

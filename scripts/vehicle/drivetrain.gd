@@ -12,6 +12,8 @@ var gear := 1  ## -1 reverse, 0 neutral
 var running := true
 var clutch_pedal := 0.0  ## 1 = pressed
 var auto_clutch := true
+var power := 1.0  ## Less than 1 when the engine is damaged.
+var shift_slowness := 1.0
 var held := false  ## Waiting at the start: the engine can rev freely.
 var limiter_active := false
 var shift_timer := 0.0
@@ -49,7 +51,7 @@ func request_gear(new_gear: int) -> void:
 	if new_gear == gear or is_shifting():
 		return
 	_target_gear = new_gear
-	shift_timer = spec.shift_time
+	shift_timer = spec.shift_time * shift_slowness
 
 
 func reset() -> void:
@@ -94,7 +96,9 @@ func _engine_torque(throttle: float) -> float:
 		throttle = 0.0
 	# The idle controller adds just enough throttle to keep the engine alive.
 	throttle = maxf(throttle, clampf((spec.idle_rpm - now) / 250.0 + 0.12, 0.0, 0.6))
-	var available := full_torque(now) * (1.0 - spec.turbo_share + spec.turbo_share * boost)
+	# A sick engine still pulls away, but runs out of breath at high revs.
+	var breath := lerpf(1.0, power, clampf((now - 1800.0) / 3000.0, 0.0, 1.0))
+	var available := full_torque(now) * breath * (1.0 - spec.turbo_share + spec.turbo_share * boost)
 	return throttle * (available + friction) - friction
 
 

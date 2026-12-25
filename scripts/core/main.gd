@@ -31,6 +31,7 @@ func _ready() -> void:
 	car = Car.new()
 	car.surface_lookup = stage.path.surface_at
 	car.freeze = true
+	car.damage.mode = Settings.read("game", "damage", Damage.Mode.FULL)
 	add_child(car)
 	car.place(stage.start_pose())
 	camera = CarCamera.new(car)
@@ -49,6 +50,7 @@ func _ready() -> void:
 	_hud = Hud.new(car, stage)
 	_hud.add_child(NoteStrip.new(codriver))
 	_hud.add_child(RunHud.new(run))
+	_hud.add_child(DamageIcon.new(car.damage))
 	add_child(_hud)
 	driver = PlayerDriver.new(car)
 	add_child(driver)
@@ -67,7 +69,8 @@ func _go_to_start() -> void:
 	car.place(stage.start_pose())
 	car.freeze = false
 	car.held = true
-	car.model.dirt = 0.0
+	car.model.wash()
+	car.damage.repair()
 	driver.set_active(true)
 	codriver.restart(stage.path.start_distance())
 	camera.snap()

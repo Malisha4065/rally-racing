@@ -72,6 +72,7 @@ func _ready() -> void:
 	_check("little time off the road (%.1f s)" % off_road, off_road < time * 0.06)
 	_check("never rolls (%.2f)" % lowest_up, lowest_up > 0.6)
 	_check("never falls through the ground (%.2f m)" % deepest, deepest > -0.6)
+	_check("no damage from clean driving (%.2f)" % car.damage.total(), car.damage.total() < 0.15)
 	_check("codriver read %d notes in time (%d missed, late: %s)" % [calls[0], codriver.missed, late],
 			calls[0] > 10 and codriver.missed == 0 and late.is_empty())
 	get_tree().paused = false

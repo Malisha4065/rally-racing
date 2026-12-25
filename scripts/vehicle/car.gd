@@ -4,6 +4,8 @@ extends RigidBody3D
 
 ## The car was put somewhere new, rather than driven there.
 signal placed
+## Hit something: the place and the shove in car space, and m/s lost.
+signal hit(point: Vector3, push: Vector3, speed: float)
 
 const SUBSTEPS := 4
 const RAY_TOP := 0.8
@@ -29,6 +31,7 @@ var spec: CarSpec
 var drivetrain: Drivetrain
 var gearbox: Gearbox
 var model: CarModel
+var damage := Damage.new()
 var wheels: Array[Wheel] = []
 var steer_angle := 0.0
 
@@ -48,6 +51,8 @@ var held := false:
 var surface_lookup := func(_position: Vector3) -> int: return Surface.Type.GRAVEL
 
 var _sag := 0.0
+var _velocity_before := Vector3.ZERO
+var _cough := 0.0  ## Seconds left of a misfire.
 ## Pedals after the gearbox has interpreted them (swapped in auto reverse).
 var _drive_pedal := 0.0
 var _brake_pedal := 0.0
@@ -68,6 +73,9 @@ func _init(car_spec: CarSpec = null) -> void:
 		size.x * size.x + size.y * size.y) * spec.mass / 12.0
 	continuous_cd = true
 	can_sleep = false
+	contact_monitor = true
+	max_contacts_reported = 6
+	hit.connect(damage.take)
 	linear_damp_mode = RigidBody3D.DAMP_MODE_REPLACE
 	angular_damp_mode = RigidBody3D.DAMP_MODE_REPLACE
 	physics_material_override = PhysicsMaterial.new()
@@ -131,6 +139,7 @@ func place(at: Transform3D) -> void:
 	global_transform = at
 	linear_velocity = Vector3.ZERO
 	angular_velocity = Vector3.ZERO
+	_velocity_before = Vector3.ZERO
 	drivetrain.reset()
 	for wheel in wheels:
 		wheel.spin = 0.0
@@ -142,8 +151,9 @@ func _physics_process(dt: float) -> void:
 	var pedals := gearbox.update(dt, throttle, 0.0 if held else brake, clutch, forward_speed())
 	_drive_pedal = pedals.x
 	_brake_pedal = 1.0 if held else pedals.y
+	_suffer(dt)
 	drivetrain.tick(dt, _drive_pedal)
-	steer_angle = -steer * deg_to_rad(spec.max_steer_degrees)
+	steer_angle = -damage.steer(steer) * deg_to_rad(spec.max_steer_degrees)
 	_update_suspension()
 	_update_tyres(dt)
 	_apply_aerodynamics()
@@ -151,6 +161,31 @@ func _physics_process(dt: float) -> void:
 		# Locked wheels still creep on a slope, so pin the car down.
 		linear_velocity = linear_velocity.project(global_basis.y)
 	_update_visuals(dt)
+
+
+## Feels what is broken.
+func _suffer(dt: float) -> void:
+	drivetrain.power = damage.power()
+	drivetrain.shift_slowness = damage.shift_slowness()
+	_cough -= dt
+	if damage.misfires() and drivetrain.rpm() > 3500.0 and randf() < dt * 2.2 * damage.engine:
+		_cough = randf_range(0.05, 0.16)
+	if _cough > 0.0:
+		_drive_pedal = 0.0
+
+
+## Runs after each physics step, when the results of collisions are known.
+func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
+	var change := state.linear_velocity - _velocity_before
+	_velocity_before = state.linear_velocity
+	var count := state.get_contact_count()
+	if count == 0 or change.length() < Damage.HARMLESS:
+		return
+	var middle := Vector3.ZERO
+	for i in count:
+		middle += state.get_contact_local_position(i) / count
+	var to_car := state.transform.affine_inverse()
+	hit.emit(to_car * middle, (to_car.basis * change).normalized(), change.length())
 
 
 func _update_suspension() -> void:
@@ -177,7 +212,7 @@ func _update_suspension() -> void:
 		if not wheel.grounded:
 			continue
 		var closing := -_velocity_at(wheel.contact).dot(wheel.normal)
-		var damping := spec.damping_bump if closing > 0.0 else spec.damping_rebound
+		var damping := (spec.damping_bump if closing > 0.0 else spec.damping_rebound) * damage.damping(i)
 		var force := wheel.compression * spec.spring_rate + closing * damping
 		# Bump stop: stiffens sharply near the end of the travel.
 		var past_stop := wheel.compression - spec.travel * 0.8
@@ -223,7 +258,7 @@ func _update_tyres(dt: float) -> void:
 			side_speed[i] = velocity.dot(sides[i])
 			# Tyres grip proportionally less as they are loaded harder.
 			var sensitivity := clampf(1.08 - 0.08 * wheel.load / rest_load, 0.7, 1.08)
-			grip[i] = Surface.DATA[wheel.surface].grip * sensitivity * wheel.load
+			grip[i] = Surface.DATA[wheel.surface].grip * sensitivity * wheel.load * damage.grip(i)
 
 	for _n in SUBSTEPS:
 		var drive := drivetrain.step(h, _drive_pedal, spins)
@@ -280,10 +315,13 @@ func _apply_aerodynamics() -> void:
 
 
 func _update_visuals(dt: float) -> void:
-	for wheel in wheels:
+	for i in 4:
+		var wheel := wheels[i]
 		wheel.angle = wrapf(wheel.angle - wheel.spin * dt, -PI, PI)
 		if wheel.visual:
 			var height := spec.wheel_radius - _sag + minf(wheel.compression, spec.travel)
 			wheel.hub.position = wheel.position + Vector3.UP * height
-			wheel.hub.basis = Basis(Vector3.UP, steer_angle if wheel.is_front else 0.0)
+			# A bent wheel leans in and points the wrong way.
+			var lean := damage.suspension[i] * (-0.16 if i % 2 == 0 else 0.16)
+			wheel.hub.basis = Basis(Vector3.UP, (steer_angle if wheel.is_front else 0.0) + lean * 0.5) * Basis(Vector3.BACK, lean)
 			wheel.visual.basis = Basis(Vector3.RIGHT, wheel.angle)
