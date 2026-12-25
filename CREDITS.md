@@ -1,0 +1,18 @@
+# Credits
+
+Everything here is free to share. Downloaded assets are all
+[CC0](https://creativecommons.org/publicdomain/zero/1.0/) from
+[Poly Haven](https://polyhaven.com/license).
+
+| File in `assets/` | Source |
+|---|---|
+| `textures/gravel_loose_*` | [Forest Ground 04](https://polyhaven.com/a/forest_ground_04) |
+| `textures/gravel_packed_*` | [Gravelly Sand](https://polyhaven.com/a/gravelly_sand) |
+| `textures/needle_litter_*` | [Forest Leaves 02](https://polyhaven.com/a/forest_leaves_02) |
+| `textures/moss_*` | [Forrest Ground 01](https://polyhaven.com/a/forrest_ground_01) |
+| `textures/rock_*` | [Mossy Rock](https://polyhaven.com/a/mossy_rock) |
+| `textures/bark_*` | [Pine Bark](https://polyhaven.com/a/pine_bark) |
+| `sky/partly_cloudy.hdr` | [Kloofendal 38d Partly Cloudy](https://polyhaven.com/a/kloofendal_38d_partly_cloudy_puresky) |
+
+Trees, plants, rocks and logs (`models/forest.glb`, `textures/foliage.png`,
+`textures/impostors.png`) are made for this game by `blender/make_forest.py`.
