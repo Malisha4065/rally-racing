@@ -3,7 +3,7 @@
 A desktop rally game made with Godot 4.8, with models made in Blender.
 All cars, brands and sponsors are fictional.
 
-**Status:** early development. Milestone 1, one complete forest stage, is playable.
+**Status:** early development. Two complete stages are playable, one in a forest and one in a desert.
 
 ## Run it
 
@@ -33,6 +33,18 @@ Open the folder in Godot 4.8, or run `godot --path .`
 The view stays where you turn it, and each camera keeps its own angle until you
 close the game. In Options, **Mouse look** can make it swing back by itself or
 turn it off, and **Mouse speed** sets how fast it turns.
+
+## Stages
+
+Pick one under **Change stage** in the main menu. The game remembers it, and
+keeps a best time for each.
+
+| Stage | Country | Length | What it is like |
+|---|---|---|---|
+| Hollow Pines | Pine forest | 10 km | Narrow gravel, tight bends, trees close by |
+| Sunfall Basin | Canyon desert | 12 km | Flat-out plains, a canyon, a sea of sand, dry riverbeds, a narrow pass |
+
+Sand grips less than gravel and slows the car, most of all beside the track.
 
 ## Driving a stage
 
@@ -67,14 +79,16 @@ The codriver reads each corner before you reach it: a direction and a number.
 - **crest / jump:** you can't see over it, or the car may leave the ground.
 - **into / and:** the next note follows at once, or very shortly.
 - **a number like "eighty":** metres to the next note.
-- **caution:** a slow corner that is easy to miss.
+- **caution:** a slow corner that is easy to miss, a riverbed (the card says DIP)
+  or the start of a sandy stretch (SAND).
 
 ## Graphics quality
 
 V cycles through Low, Medium (default), High and Ultra, and the choice is saved.
 Medium is meant for laptops with integrated graphics: about 55 frames per second
 in full screen on Intel Iris Xe. Low holds 60 on the same laptop. High shows far
-more forest at about 37. Ultra needs a strong graphics card.
+more forest at about 37. The desert is lighter: about 47 on High. Both get
+slower when the laptop is hot. Ultra needs a strong graphics card.
 
 Options > Graphics has more. **Preset** sets everything at once; these can then be
 changed one by one, and choosing a preset or pressing V puts them back:
@@ -95,6 +109,7 @@ A steady lower rate keeps a laptop cooler, so it slows down less on a long stage
 ```
 flatpak run org.blender.Blender -b --factory-startup -P "$PWD/blender/make_forest.py"
 flatpak run org.blender.Blender -b --factory-startup -P "$PWD/blender/make_desert_textures.py"
+flatpak run org.blender.Blender -b --factory-startup -P "$PWD/blender/make_desert.py"
 flatpak run org.blender.Blender -b --factory-startup -P "$PWD/blender/make_car_textures.py"
 flatpak run org.blender.Blender -b --factory-startup -P "$PWD/blender/make_skarn.py"
 flatpak run org.blender.Blender -b --factory-startup -P "$PWD/tools/make_sounds.py"

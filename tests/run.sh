@@ -14,16 +14,21 @@ jobs_list=(
 	"model:--fixed-fps 120 res://tests/model_test.tscn"
 	"codriver-a:res://tests/codriver_test.tscn -- 4065 1"
 	"codriver-b:res://tests/codriver_test.tscn -- 2 3 99"
+	"codriver-desert:res://tests/codriver_test.tscn -- sunfall_basin"
 	"sound:--fixed-fps 120 res://tests/sound_test.tscn"
 	"run:--fixed-fps 120 res://tests/run_test.tscn"
 	"damage:--fixed-fps 120 res://tests/damage_test.tscn"
 	"menu:--fixed-fps 120 res://tests/menu_test.tscn"
 	"camera:--fixed-fps 120 res://tests/camera_test.tscn"
 	"forest:--fixed-fps 120 res://tests/forest_test.tscn"
-	"drive-a:--fixed-fps 120 res://tests/drive_test.tscn -- 0 2550"
-	"drive-b:--fixed-fps 120 res://tests/drive_test.tscn -- 2500 5050"
-	"drive-c:--fixed-fps 120 res://tests/drive_test.tscn -- 5000 7550"
-	"drive-d:--fixed-fps 120 res://tests/drive_test.tscn -- 7500 9990"
+	"desert-scenery:res://tests/desert_test.tscn"
+	"drive-a:--fixed-fps 120 res://tests/drive_test.tscn -- 0 1450"
+	"drive-b:--fixed-fps 120 res://tests/drive_test.tscn -- 1410 2900"
+	"drive-c:--fixed-fps 120 res://tests/drive_test.tscn -- 2860 4350"
+	"drive-d:--fixed-fps 120 res://tests/drive_test.tscn -- 4310 5800"
+	"drive-e:--fixed-fps 120 res://tests/drive_test.tscn -- 5760 7250"
+	"drive-f:--fixed-fps 120 res://tests/drive_test.tscn -- 7210 8650"
+	"drive-g:--fixed-fps 120 res://tests/drive_test.tscn -- 8610 9990"
 	"desert-a:--fixed-fps 120 res://tests/drive_test.tscn -- 0 2000 sunfall_basin"
 	"desert-b:--fixed-fps 120 res://tests/drive_test.tscn -- 2000 4000 sunfall_basin"
 	"desert-c:--fixed-fps 120 res://tests/drive_test.tscn -- 4000 6000 sunfall_basin"
@@ -51,4 +56,4 @@ run_one() {
 # Registers new scripts and assets first; quick when nothing changed.
 timeout 110 godot --headless --path . --import >/dev/null 2>&1
 export -f run_one
-printf '%s\n' "${jobs_list[@]}" | grep -E "${1:-.}" | xargs -d '\n' -P 4 -I{} bash -c 'run_one "$1"' _ {}
+printf '%s\n' "${jobs_list[@]}" | grep -E "${1:-.}" | xargs -d '\n' -P "${TEST_JOBS:-4}" -I{} bash -c 'run_one "$1"' _ {}

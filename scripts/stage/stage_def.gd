@@ -29,6 +29,13 @@ var zones: Array[StageZone] = []
 @export var max_gradient := 0.13
 
 
+## What the road is made of, in words.
+func surface_words() -> String:
+	var words: String = Surface.DATA[road_surface].name.to_lower()
+	var is_sandy := zones.any(func(zone: StageZone) -> bool: return zone.kind == StageZone.Kind.DUNES)
+	return words + (" and sand" if is_sandy else "")
+
+
 ## Every stage in the game.
 static func all() -> Array[StageDef]:
 	return [StageDef.new(), sunfall_basin()]

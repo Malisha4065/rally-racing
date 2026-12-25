@@ -9,7 +9,7 @@ const RESET_WAIT := 1.0  ## Seconds between resets.
 ## Set before adding to the tree to start driving at once, for tests.
 var autostart := false
 
-var stage_def := StageDef.new()  ## Tests may set another one first.
+var stage_def: StageDef  ## Tests may set one first. Otherwise the last one chosen.
 var stage: Stage
 var car: Car
 var camera: CarCamera
@@ -20,7 +20,7 @@ var driver: PlayerDriver
 var menu: Menu
 var is_loaded := false
 var quality := Quality.saved()
-var _sky := DaySky.new()
+var _sky: DaySky
 var _sharpen := Sharpen.new()
 var _hud: Hud
 var _menu_camera := Camera3D.new()
@@ -30,6 +30,8 @@ var _off_time := 0.0
 
 
 func _ready() -> void:
+	if stage_def == null:
+		stage_def = StageDef.new() if autostart else StageDef.find(Settings.read("game", "stage", ""))
 	apply_window()
 	apply_frame_limit()
 	menu = Menu.new(self)
@@ -45,12 +47,44 @@ func _ready() -> void:
 	menu.restart_pressed.connect(restart_stage)
 	menu.main_menu_pressed.connect(show_main_menu)
 	menu.quit_pressed.connect(get_tree().quit)
-	add_child(_sky)
 	add_child(_sharpen)
+	get_window().size_changed.connect(_fit_window)
+	_menu_camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_menu_camera.fov = 42.0
+	_menu_camera.h_offset = -1.25  # Leaves room for the menu on the left.
+	_menu_camera.far = 6000.0
+	add_child(_menu_camera)
+	await _build()
+
+
+## Drives somewhere else from now on. Everything but the menu is made anew.
+func change_stage(def: StageDef) -> void:
+	if not is_loaded:
+		return
+	Settings.write("game", "stage", def.id)
+	if def.id == stage_def.id:
+		menu.open(Menu.Page.MAIN)
+		return
+	is_loaded = false
+	stage_def = def
+	menu.open(Menu.Page.LOADING)
+	# Let the loading page appear before the work starts.
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_menu_camera.make_current()
+	for part: Node in [_hud, driver, run, codriver, sound, camera, car, stage, _sky]:
+		remove_child(part)
+		part.free()
+	await _build()
+
+
+## Makes the stage, the car and everything that belongs to them.
+func _build() -> void:
+	_sky = DaySky.new(stage_def.biome)
+	add_child(_sky)
 	stage = Stage.new(stage_def)
 	add_child(stage)
 	set_quality(quality)
-	get_window().size_changed.connect(_fit_window)
 	car = Car.new()
 	car.surface_lookup = stage.path.surface_at
 	car.freeze = true
@@ -63,15 +97,11 @@ func _ready() -> void:
 	camera.can_look = false
 	camera.ground_height = func(x: float, z: float) -> float: return stage.path.ground(x, z).x
 	add_child(camera)
-	_menu_camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	_menu_camera.fov = 42.0
-	_menu_camera.h_offset = -1.25  # Leaves room for the menu on the left.
-	_menu_camera.far = 6000.0
-	add_child(_menu_camera)
 	camera.make_current()
 	camera.set_view(CarCamera.View.COCKPIT)
 	camera.snap()
 	sound = CarSound.new(car)
+	_set_country()
 	add_child(sound)
 	codriver = Codriver.new(stage.path)
 	codriver.load_settings()
@@ -216,9 +246,20 @@ func _process(dt: float) -> void:
 		_put_on_road()
 
 
+## What the car hears and mirrors of the country it drives in.
+func _set_country() -> void:
+	var desert := stage.def.biome == StageDef.Biome.DESERT
+	sound.windy = desert
+	if desert:
+		car.model.mirror.set_shader_parameter("open_country", 1.0)
+		car.model.mirror.set_shader_parameter("trees_color", Color(0.72, 0.49, 0.33))
+		car.model.mirror.set_shader_parameter("road_color", Color(0.76, 0.57, 0.40))
+
+
 func set_quality(level: Quality.Level) -> void:
 	quality = level
 	Quality.apply(level, get_viewport(), _sky, stage.terrain, stage.forest)
+	stage.ground.set_shadow_reach(_sky.sun.directional_shadow_max_distance if _sky.sun.shadow_enabled else 1.0)
 	_fit_window()
 
 

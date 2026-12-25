@@ -8,7 +8,7 @@ signal restart_pressed
 signal main_menu_pressed
 signal quit_pressed
 
-enum Page { CLOSED, LOADING, MAIN, PAUSE, OPTIONS, GRAPHICS, CONTROLS, RESULTS }
+enum Page { CLOSED, LOADING, MAIN, PAUSE, OPTIONS, GRAPHICS, CONTROLS, RESULTS, STAGES }
 
 const ACCENT := Color("f0742b")
 const GOOD := Color("4cd787")
@@ -145,17 +145,24 @@ func open(new_page: Page) -> void:
 			else Input.MOUSE_MODE_HIDDEN if game.camera.look_mode == CarCamera.Look.OFF else Input.MOUSE_MODE_CAPTURED
 	_shade.color = Color(0.015, 0.022, 0.032, 1.0 if page == Page.LOADING else 0.0)
 	match page:
-		Page.LOADING: _title("Loading", game.stage.def.display_name if game.stage else "")
+		Page.LOADING: _title("Loading", game.stage_def.display_name)
 		Page.MAIN: _main_page()
 		Page.PAUSE: _pause_page()
 		Page.OPTIONS: _options_page()
 		Page.GRAPHICS: _graphics_page()
 		Page.CONTROLS: _controls_page()
 		Page.RESULTS: _results_page()
+		Page.STAGES: _stages_page()
 	for child in _box.get_children():
 		if child is Button:
-			child.grab_focus.call_deferred()
+			_focus.call_deferred(child)
 			break
+
+
+## The page may have changed again by the time this runs.
+func _focus(button: Button) -> void:
+	if is_instance_valid(button) and button.is_inside_tree():
+		button.grab_focus()
 
 
 func close() -> void:
@@ -170,6 +177,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		match page:
 			Page.OPTIONS, Page.CONTROLS: open(_back_to)
 			Page.GRAPHICS: open(Page.OPTIONS)
+			Page.STAGES: open(Page.MAIN)
 			Page.PAUSE: resume_pressed.emit()
 
 
@@ -177,16 +185,29 @@ func _main_page() -> void:
 	_title("Rally Racing", "")
 	var def: StageDef = game.stage.def
 	_line(def.display_name, 27)
-	_line("%s, %.1f km of %s" % [def.location, def.length / 1000.0,
-			Surface.DATA[def.road_surface].name.to_lower()], 18, SOFT)
-	var best := Records.best(Records.key(def, game.car.spec))
-	_line("Your best: " + Records.clock(best.total) if best else "Not finished yet", 18, GOOD if best else SOFT)
+	_about(def)
 	_line(game.car.spec.display_name, 18, SOFT)
 	_gap(18)
 	_button("Start stage", start_pressed.emit)
+	_button("Change stage", open.bind(Page.STAGES))
 	_button("Options", open.bind(Page.OPTIONS))
 	_button("Controls", open.bind(Page.CONTROLS))
 	_button("Quit", quit_pressed.emit)
+
+
+func _about(def: StageDef) -> void:
+	_line("%s, %.1f km of %s" % [def.location, def.length / 1000.0, def.surface_words()], 18, SOFT)
+	var best := Records.best(Records.key(def, game.car.spec))
+	_line("Your best: " + Records.clock(best.total) if best else "Not finished yet", 18, GOOD if best else SOFT)
+
+
+func _stages_page() -> void:
+	_title("Stages", "")
+	for def in StageDef.all():
+		_button(def.display_name, game.change_stage.bind(def))
+		_about(def)
+		_gap(14)
+	_button("Back", open.bind(Page.MAIN))
 
 
 func _pause_page() -> void:

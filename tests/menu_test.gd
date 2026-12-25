@@ -163,6 +163,25 @@ func _ready() -> void:
 	await _until(func() -> bool: return menu.page == Menu.Page.MAIN)
 	_check("main menu shows the new best", _shows("Your best: " + Records.clock(run.total())))
 
+	_press("Change stage")
+	await _frames(2)
+	_check("stages page lists every stage", StageDef.all().all(func(d: StageDef) -> bool: return _has_button(d.display_name)))
+	_escape()
+	await _frames(2)
+	_check("Esc goes back from the stages", menu.page == Menu.Page.MAIN)
+	_press("Change stage")
+	await _frames(2)
+	_press("Sunfall Basin")
+	await _frames(1)
+	_check("another stage shows the loading page", menu.page == Menu.Page.LOADING and not _game.is_loaded)
+	await _game.loaded
+	_check("the desert is loaded and remembered", _game.stage.def.id == "sunfall_basin"
+			and _game.stage.forest is DesertScenery and Settings.read("game", "stage", "") == "sunfall_basin")
+	_check("each stage has its own best time", menu.page == Menu.Page.MAIN and _shows("Not finished yet"))
+	_press("Start stage")
+	await _frames(5)
+	_check("the new stage can be started", _game.run.phase == StageRun.Phase.READY and not menu.visible)
+
 	DirAccess.remove_absolute(Settings.file_path)
 	DirAccess.remove_absolute(Records.file_path)
 	print("RESULT: ", "PASS" if _failures == 0 else "%d FAILED" % _failures)
@@ -175,6 +194,10 @@ func _press(words: String) -> void:
 			button.pressed.emit()
 			return
 	_check("there is a %s button" % words, false)
+
+
+func _has_button(words: String) -> bool:
+	return _game.menu._box.find_children("*", "Button", true, false).any(func(b: Button) -> bool: return b.text == words)
 
 
 ## What a choice is set to, as shown.
