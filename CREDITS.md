@@ -1,6 +1,6 @@
 # Credits
 
-Everything here is free to share. Downloaded assets are all
+Everything here is free to share. Downloaded textures and sky are all
 [CC0](https://creativecommons.org/publicdomain/zero/1.0/) from
 [Poly Haven](https://polyhaven.com/license).
 
@@ -19,3 +19,10 @@ this game by `blender/make_skarn.py`. Its name and sponsors are fictional.
 
 Trees, plants, rocks and logs (`models/forest.glb`, `textures/foliage.png`,
 `textures/impostors.png`) are made for this game by `blender/make_forest.py`.
+
+The codriver's voice (`voice/`) is computer speech made by
+`tools/make_codriver_voice.py` with [Piper](https://github.com/rhasspy/piper)
+(MIT) and the voice
+[en_GB-cori-high](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_GB/cori/high)
+by [Bryce Beattie](https://brycebeattie.com/files/tts/). It was trained on
+public domain [LibriVox](https://librivox.org) recordings read by Cori Samuel.
