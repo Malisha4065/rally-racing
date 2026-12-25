@@ -46,6 +46,15 @@ keeps a best time for each.
 
 Sand grips less than gravel and slows the car, most of all beside the track.
 
+## Cars
+
+Pick one under **Change car** in the main menu. Best times are kept for each car.
+
+| Car | Type | What it is like |
+|---|---|---|
+| Norrvik Skarn | Turbo rally car | Light and quick, best on gravel |
+| Kordell Bastion | Modified V8 off-roader | Tall, heavy and soft, its big tyres carry it over sand |
+
 ## Driving a stage
 
 The codriver reads the first notes and counts you down from five. You can rev
@@ -112,6 +121,7 @@ flatpak run org.blender.Blender -b --factory-startup -P "$PWD/blender/make_deser
 flatpak run org.blender.Blender -b --factory-startup -P "$PWD/blender/make_desert.py"
 flatpak run org.blender.Blender -b --factory-startup -P "$PWD/blender/make_car_textures.py"
 flatpak run org.blender.Blender -b --factory-startup -P "$PWD/blender/make_skarn.py"
+flatpak run org.blender.Blender -b --factory-startup -P "$PWD/blender/make_bastion.py"
 flatpak run org.blender.Blender -b --factory-startup -P "$PWD/tools/make_sounds.py"
 ```
 
@@ -127,6 +137,7 @@ tools/make_codriver_voice.py <piper program> <en_GB-cori-high.onnx>
 ```
 tests/run.sh          # everything, in parallel
 tests/run.sh stage    # only tests whose name matches
+tests/run.sh bastion  # only the tests that drive the Kordell Bastion
 tests/show.sh benchmark          # graphics timings, on screen
 tests/show.sh screenshot /tmp 1500   # autopilot drive with pictures
 tests/show.sh record /tmp 700        # autopilot drive with sound recordings

@@ -8,7 +8,7 @@ signal restart_pressed
 signal main_menu_pressed
 signal quit_pressed
 
-enum Page { CLOSED, LOADING, MAIN, PAUSE, OPTIONS, GRAPHICS, CONTROLS, RESULTS, STAGES }
+enum Page { CLOSED, LOADING, MAIN, PAUSE, OPTIONS, GRAPHICS, CONTROLS, RESULTS, STAGES, CARS }
 
 const ACCENT := Color("f0742b")
 const GOOD := Color("4cd787")
@@ -153,6 +153,7 @@ func open(new_page: Page) -> void:
 		Page.CONTROLS: _controls_page()
 		Page.RESULTS: _results_page()
 		Page.STAGES: _stages_page()
+		Page.CARS: _cars_page()
 	for child in _box.get_children():
 		if child is Button:
 			_focus.call_deferred(child)
@@ -177,7 +178,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		match page:
 			Page.OPTIONS, Page.CONTROLS: open(_back_to)
 			Page.GRAPHICS: open(Page.OPTIONS)
-			Page.STAGES: open(Page.MAIN)
+			Page.STAGES, Page.CARS: open(Page.MAIN)
 			Page.PAUSE: resume_pressed.emit()
 
 
@@ -190,6 +191,7 @@ func _main_page() -> void:
 	_gap(18)
 	_button("Start stage", start_pressed.emit)
 	_button("Change stage", open.bind(Page.STAGES))
+	_button("Change car", open.bind(Page.CARS))
 	_button("Options", open.bind(Page.OPTIONS))
 	_button("Controls", open.bind(Page.CONTROLS))
 	_button("Quit", quit_pressed.emit)
@@ -206,6 +208,16 @@ func _stages_page() -> void:
 	for def in StageDef.all():
 		_button(def.display_name, game.change_stage.bind(def))
 		_about(def)
+		_gap(14)
+	_button("Back", open.bind(Page.MAIN))
+
+
+func _cars_page() -> void:
+	_title("Cars", "")
+	for spec in CarSpec.all():
+		_button(spec.display_name, game.change_car.bind(spec))
+		_line(spec.about, 18, SOFT)
+		_line("%d hp, %d kg" % [roundi(spec.horsepower() / 5.0) * 5, spec.mass], 18, SOFT)
 		_gap(14)
 	_button("Back", open.bind(Page.MAIN))
 
