@@ -58,6 +58,9 @@ func _ready() -> void:
 	car.gearbox.set_mode(clampi(Settings.read("game", "gearbox", 0), 0, 2) as Gearbox.Mode)
 	car.place(stage.start_pose())
 	camera = CarCamera.new(car)
+	camera.load_settings()
+	camera.can_look = false
+	camera.ground_height = func(x: float, z: float) -> float: return stage.path.ground(x, z).x
 	add_child(camera)
 	_menu_camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_menu_camera.fov = 42.0
@@ -203,6 +206,7 @@ func _process(dt: float) -> void:
 	car.model.dash.stage_distance = stage.stage_distance()
 	if _menu_camera.current:
 		_move_menu_camera(dt)
+	camera.can_look = not menu.visible and not autostart
 	sound.set_inside(camera.current and camera.view == CarCamera.View.COCKPIT)
 	_hud.set_compact(camera.view == CarCamera.View.COCKPIT)
 	_reset_wait -= dt

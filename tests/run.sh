@@ -17,6 +17,7 @@ jobs_list=(
 	"run:--fixed-fps 120 res://tests/run_test.tscn"
 	"damage:--fixed-fps 120 res://tests/damage_test.tscn"
 	"menu:--fixed-fps 120 res://tests/menu_test.tscn"
+	"camera:--fixed-fps 120 res://tests/camera_test.tscn"
 	"forest:--fixed-fps 120 res://tests/forest_test.tscn"
 	"drive-a:--fixed-fps 120 res://tests/drive_test.tscn -- 0 2550"
 	"drive-b:--fixed-fps 120 res://tests/drive_test.tscn -- 2500 5050"

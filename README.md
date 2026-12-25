@@ -21,12 +21,18 @@ Open the folder in Godot 4.8, or run `godot --path .`
 | Start engine | F | - |
 | Change gearbox mode | G | - |
 | Change camera | C | Y |
+| Look around, zoom | Mouse, wheel | - |
+| Centre the camera | X or middle click | - |
 | Wipers | T | - |
 | Codriver: voice, icons or off | N | - |
 | Codriver calls earlier or later | B | - |
 | Change graphics quality | V | - |
 | Back on the road (+10 s) | R | Back |
 | Pause | Esc or P | Start |
+
+The view stays where you turn it, and each camera keeps its own angle until you
+close the game. In Options, **Mouse look** can make it swing back by itself or
+turn it off, and **Mouse speed** sets how fast it turns.
 
 ## Driving a stage
 

@@ -14,6 +14,7 @@ const KEYS := {
 	"starter": [KEY_F],
 	"gearbox_mode": [KEY_G],
 	"camera": [KEY_C],
+	"center_camera": [KEY_X],
 	"reset_car": [KEY_R],
 	"quality": [KEY_V],
 	"wipers": [KEY_T],
@@ -53,6 +54,9 @@ func _enter_tree() -> void:
 		event.button_index = BUTTONS[action]
 		event.device = -1
 		InputMap.action_add_event(action, event)
+	var middle := InputEventMouseButton.new()
+	middle.button_index = MOUSE_BUTTON_MIDDLE
+	InputMap.action_add_event("center_camera", middle)
 	for action: String in AXES:
 		var event := InputEventJoypadMotion.new()
 		event.axis = AXES[action][0]

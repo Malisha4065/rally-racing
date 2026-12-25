@@ -27,6 +27,8 @@ const CONTROL_LIST := [
 	["Start a stalled engine", "F", ""],
 	["Back on the road (+10 s)", "R", "Back"],
 	["Change camera", "C", "Y"],
+	["Look around / zoom", "Mouse / wheel", ""],
+	["Centre the camera", "X or middle click", ""],
 	["Wipers", "T", ""],
 	["Gearbox mode", "G", ""],
 	["Codriver mode / timing", "N / B", ""],
@@ -139,7 +141,8 @@ func open(new_page: Page) -> void:
 		_box.remove_child(child)
 		child.queue_free()
 	visible = page != Page.CLOSED
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if visible else Input.MOUSE_MODE_HIDDEN
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if visible \
+			else Input.MOUSE_MODE_HIDDEN if game.camera.look_mode == CarCamera.Look.OFF else Input.MOUSE_MODE_CAPTURED
 	_shade.color = Color(0.015, 0.022, 0.032, 1.0 if page == Page.LOADING else 0.0)
 	match page:
 		Page.LOADING: _title("Loading", game.stage.def.display_name if game.stage else "")
@@ -213,6 +216,12 @@ func _options_page() -> void:
 	_choice("Codriver calls", Codriver.TIMING_NAMES, game.codriver.timing, func(i: int) -> void:
 		game.codriver.timing = i as Codriver.Timing
 		game.codriver.save_settings())
+	_choice("Mouse look", CarCamera.LOOK_NAMES, game.camera.look_mode, func(i: int) -> void:
+		game.camera.look_mode = i as CarCamera.Look
+		game.camera.save_settings())
+	_choice("Mouse speed", CarCamera.SPEED_NAMES, game.camera.mouse_speed, func(i: int) -> void:
+		game.camera.mouse_speed = i
+		game.camera.save_settings())
 	_gap(8)
 	_volume("All sound", &"Master")
 	_volume("Car", SoundBuses.CAR)
