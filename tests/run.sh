@@ -10,6 +10,7 @@ jobs_list=(
 	"stage-2:res://tests/stage_test.tscn -- 2"
 	"stage-3:res://tests/stage_test.tscn -- 3"
 	"stage-99:res://tests/stage_test.tscn -- 99"
+	"model:--fixed-fps 120 res://tests/model_test.tscn"
 	"forest:--fixed-fps 120 res://tests/forest_test.tscn"
 	"drive-a:--fixed-fps 120 res://tests/drive_test.tscn -- 0 2550"
 	"drive-b:--fixed-fps 120 res://tests/drive_test.tscn -- 2500 5050"

@@ -26,7 +26,7 @@ func _ready() -> void:
 	var views := (args[2] if args.size() > 2 else "3,0").split(",")
 	var frames := PackedFloat32Array()
 	for view in views:
-		game.camera.view = int(view)
+		game.camera.set_view(int(view))
 		var time := 0.0
 		while time < 3.5:
 			await get_tree().process_frame

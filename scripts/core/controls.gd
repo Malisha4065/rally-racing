@@ -16,6 +16,7 @@ const KEYS := {
 	"camera": [KEY_C],
 	"reset_car": [KEY_R],
 	"quality": [KEY_V],
+	"wipers": [KEY_T],
 	"quit": [KEY_ESCAPE],
 }
 

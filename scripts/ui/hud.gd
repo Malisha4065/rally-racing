@@ -21,6 +21,7 @@ func _init(target: Car, on_stage: Stage) -> void:
 	add_child(root)
 	var panel := VBoxContainer.new()
 	panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	panel.alignment = BoxContainer.ALIGNMENT_END
 	panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	panel.offset_left = -330
@@ -48,6 +49,13 @@ func _init(target: Car, on_stage: Stage) -> void:
 func _outline(label: Label) -> void:
 	label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6))
 	label.add_theme_constant_override("outline_size", 6)
+
+
+## Hides what the car's own display already shows.
+func set_compact(compact: bool) -> void:
+	_speed.visible = not compact
+	_gear.visible = not compact
+	_revs.visible = not compact
 
 
 func show_message(text: String) -> void:

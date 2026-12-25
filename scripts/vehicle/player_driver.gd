@@ -35,5 +35,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		car.gearbox.shift(-1)
 	elif event.is_action_pressed("gearbox_mode"):
 		car.gearbox.cycle_mode()
+	elif event.is_action_pressed("wipers"):
+		car.model.toggle_wipers()
 	elif event.is_action_pressed("starter"):
 		car.gearbox.start_engine()

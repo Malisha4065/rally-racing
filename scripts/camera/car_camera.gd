@@ -5,7 +5,7 @@ extends Camera3D
 enum View { COCKPIT, BONNET, BUMPER, CHASE }
 
 const MOUNTS := {
-	View.COCKPIT: Vector3(-0.36, 1.12, 0.28),
+	View.COCKPIT: Vector3(-0.36, 1.135, 0.35),
 	View.BONNET: Vector3(0.0, 1.12, -0.75),
 	View.BUMPER: Vector3(0.0, 0.55, -2.15),
 }
@@ -13,6 +13,8 @@ const MOUNTS := {
 var car: Car
 var view := View.CHASE
 var _heading := Vector3.FORWARD
+var _last_velocity := Vector3.ZERO
+var _push := Vector3.ZERO  ## Smoothed acceleration the driver feels.
 
 
 func _init(target: Car) -> void:
@@ -24,15 +26,34 @@ func _init(target: Car) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("camera"):
-		view = (view + 1) % View.size() as View
+		set_view((view + 1) % View.size() as View)
+
+
+func set_view(new_view: View) -> void:
+	view = new_view
+	car.model.set_inside(view == View.COCKPIT)
+
+
+func _physics_process(dt: float) -> void:
+	var felt := car.global_basis.inverse() * (car.linear_velocity - _last_velocity) / dt
+	_last_velocity = car.linear_velocity
+	_push = _push.lerp(felt.limit_length(40.0), 1.0 - exp(-dt * 7.0))
 
 
 func _process(dt: float) -> void:
 	var body := car.get_global_transform_interpolated()
 	var speed := car.linear_velocity.length()
 	if view != View.CHASE:
+		var mount: Vector3 = MOUNTS[view]
+		var look := Basis.IDENTITY
 		fov = 68.0
-		global_transform = body * Transform3D(Basis.IDENTITY, MOUNTS[view])
+		if view == View.COCKPIT:
+			# The belts let the driver's head move a little, and the eyes lead
+			# into corners.
+			fov = 70.0
+			mount -= Vector3(_push.x * 0.0022, _push.y * 0.0014, _push.z * 0.0028)
+			look = Basis.from_euler(Vector3(deg_to_rad(-3.5) + _push.z * 0.0012, -car.steer * 0.07, -_push.x * 0.0018))
+		global_transform = body * Transform3D(look, mount)
 		return
 	var wanted := -body.basis.z
 	if speed > 4.0:

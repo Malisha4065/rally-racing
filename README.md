@@ -1,7 +1,7 @@
 # Rally Racing
 
 A desktop rally game made with Godot 4.8, with models made in Blender.
-All cars and brands are fictional.
+All cars, brands and sponsors are fictional.
 
 **Status:** early development (milestone 1: one complete forest stage).
 
@@ -21,6 +21,7 @@ Open the folder in Godot 4.8, or run `godot --path .`
 | Start engine | F | - |
 | Change gearbox mode | G | - |
 | Change camera | C | Y |
+| Wipers | T | - |
 | Change graphics quality | V | - |
 | Reset car | R | Back |
 | Quit | Esc | - |
@@ -39,10 +40,11 @@ V cycles through Low, Medium (default), High and Ultra, and the choice is saved.
 Medium is meant for laptops with integrated graphics. High and Ultra need a
 dedicated graphics card.
 
-## Rebuilding the forest
+## Rebuilding the models
 
 ```
 flatpak run org.blender.Blender -b --factory-startup -P "$PWD/blender/make_forest.py"
+flatpak run org.blender.Blender -b --factory-startup -P "$PWD/blender/make_skarn.py"
 ```
 
 ## Tests

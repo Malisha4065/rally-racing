@@ -25,6 +25,7 @@ func _ready() -> void:
 	camera = CarCamera.new(car)
 	add_child(camera)
 	camera.make_current()
+	camera.set_view(CarCamera.View.COCKPIT)
 	camera.snap()
 	_hud = Hud.new(car, stage)
 	add_child(_hud)
@@ -40,6 +41,8 @@ func _process(_dt: float) -> void:
 	if not is_loaded:
 		return
 	stage.stream(car.global_position)
+	car.model.dash.stage_distance = stage.stage_distance()
+	_hud.set_compact(camera.view == CarCamera.View.COCKPIT)
 	if car.global_position.y < stage.path.natural_height(car.global_position.x, car.global_position.z) - 40.0:
 		reset_car()
 

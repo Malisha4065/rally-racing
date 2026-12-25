@@ -4,6 +4,8 @@ extends Resource
 ## Positions are in metres in car space: -Z is forward, Y = 0 is the ground.
 
 @export var display_name := "Norrvik Skarn"
+## Name of the files in assets/models and assets/textures.
+@export var model := "skarn"
 
 @export_group("Body")
 @export var mass := 1300.0

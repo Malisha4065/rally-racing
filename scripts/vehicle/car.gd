@@ -19,11 +19,13 @@ class Wheel:
 	var normal := Vector3.UP
 	var surface := Surface.Type.GRAVEL
 	var slip := 0.0  ## 1 = at the grip limit, more = sliding.
-	var visual: Node3D
+	var hub: Node3D  ## Moves with suspension and steering.
+	var visual: Node3D  ## Child of hub that also spins.
 
 var spec: CarSpec
 var drivetrain: Drivetrain
 var gearbox: Gearbox
+var model: CarModel
 var wheels: Array[Wheel] = []
 var steer_angle := 0.0
 
@@ -80,7 +82,8 @@ func _ready() -> void:
 	_ray.exclude = [get_rid()]
 	_ray.collision_mask = 1  # Wheels roll on the ground, not on tree trunks.
 	collision_mask = 1 | Forest.TRUNK_LAYER
-	add_child(CarPlaceholder.new(self))
+	model = CarModel.new(self)
+	add_child(model)
 
 
 func _add_hull(size: Vector3, offset: Vector3) -> void:
@@ -90,6 +93,10 @@ func _add_hull(size: Vector3, offset: Vector3) -> void:
 	shape.shape = box
 	shape.position = offset
 	add_child(shape)
+
+
+func brake_pedal() -> float:
+	return _brake_pedal
 
 
 func forward_speed() -> float:
@@ -258,6 +265,6 @@ func _update_visuals(dt: float) -> void:
 		wheel.angle = wrapf(wheel.angle - wheel.spin * dt, -PI, PI)
 		if wheel.visual:
 			var height := spec.wheel_radius - _sag + minf(wheel.compression, spec.travel)
-			wheel.visual.position = wheel.position + Vector3.UP * height
-			wheel.visual.basis = Basis(Vector3.UP, steer_angle if wheel.is_front else 0.0) \
-					* Basis(Vector3.RIGHT, wheel.angle)
+			wheel.hub.position = wheel.position + Vector3.UP * height
+			wheel.hub.basis = Basis(Vector3.UP, steer_angle if wheel.is_front else 0.0)
+			wheel.visual.basis = Basis(Vector3.RIGHT, wheel.angle)
