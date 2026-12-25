@@ -6,9 +6,11 @@ import math
 
 import bmesh
 import bpy
+import numpy as np
 from mathutils import Matrix, Vector, noise
 from mathutils.bvhtree import BVHTree
 
+from make_car_textures import LABELS
 from carkit import TAU, Part, evaluated_mesh, finish, material
 
 
@@ -131,6 +133,7 @@ def hand_shapes(bar):
     capsule(part, (.018, -.080, -.016), (.025, -.034, -.022), .016, .012)
     chain(part, [(.012, -.078, .020), (.002, -.053, .034), (-.011, -.034, .043), (-.0285, -.0160, .052), (-.0345, .004, .054)],
           [.0165, .0158, .0118, .0106, .0090], 14)
+    chain(part, [(.006, -.058, .028), (.018, -.040, .036), (.022, -.026, .034)], [.0125, .0120, .0100], 14)
     chain(part, [wrist + Vector((0, .012, 0)), wrist + Vector((0, -.018, 0))], [.0265, .0265], 18)
     return part
 
@@ -155,9 +158,9 @@ def hand(name, right, bar=.0165):
     extra = Part("extra")
     # Cuff with a strap, and knuckle guards.
     cuff = Matrix.Translation((.024, -.112, -.004)) @ Matrix.Rotation(-TAU / 4, 4, "Z")
-    extra.lathe([(-.020, .0275), (-.018, .0305), (.030, .0350), (.044, .0372), (.046, .0350), (.040, .031)], "glove", 28, at=cuff)
-    extra.lathe([(-.004, .0318), (-.003, .0338), (.012, .0350), (.013, .0332)], "glove_dark", 28, at=cuff)
-    extra.box((.052, -.115, -.004), (.006, .022, .026), "glove_accent", .002, turn=(0, 0, 8))
+    extra.lathe([(-.022, .0270), (-.020, .0292), (.000, .0300), (.034, .0345), (.050, .0362), (.053, .0350), (.050, .0325)], "glove", 28, at=cuff)
+    extra.lathe([(-.006, .0300), (-.005, .0322), (.012, .0335), (.013, .0318)], "glove_dark", 28, at=cuff)
+    extra.box((.0545, -.115, -.004), (.004, .018, .024), "glove_accent", .002, turn=(0, 0, 8))
     obj = merge(name, [mesh], extra)
     if not right:
         obj.data.transform(Matrix.Scale(-1, 4, (1, 0, 0)))
@@ -166,55 +169,80 @@ def hand(name, right, bar=.0165):
 
 
 # --- Sleeves ----------------------------------------------------------------------
-# From the joint at the origin along +Y.
 
-def sleeve(name, length, start, end, seed):
+def sleeve(name, upper, fore, seed):
+    """A whole arm laid straight along +Y from the shoulder. The game bends it at the elbow."""
     part = Part("sleeve")
-    count = 7
-    points = [(0, length * k / count, 0) for k in range(count + 1)]
-    chain(part, points, [start + (end - start) * k / count + .004 * math.sin(k * 1.4 + seed) for k in range(count + 1)], 24)
-    mesh = fuse(part, .0045, 3, 2600)
-    near = lambda p: .6 + .5 * math.exp(-((p.y - .08) / .05) ** 2) + .6 * math.exp(-((p.y - length + .07) / .05) ** 2)
-    wrinkle(mesh, .0042, (0, 1, 0), .036, near, seed)
+    length, count = upper + fore, 16
+    points, radii = [], []
+    for k in range(count + 1):
+        t = k / count
+        y = length * t
+        # Shoulder cap, biceps, slack at the elbow, forearm, wrist.
+        r = np.interp(t, [0, .10, .28, .45, .53, .62, .75, .92, 1], [.066, .062, .056, .049, .051, .050, .046, .036, .031])
+        points.append((.003 * math.sin(k * 1.9 + seed), y, .003 * math.cos(k * 1.3 + seed)))
+        radii.append(float(r))
+    chain(part, points, radii, 24)
+    mesh = fuse(part, .0040, 3, 6500)
 
-    def stripe(half):
-        return lambda c, n: .5 + (half - abs(abs(math.degrees(math.atan2(c.x, c.z))) - 90)) / 40
-    dress(mesh, "suit", stripe(24), stripe(9))
+    def slack(p):
+        elbow = math.exp(-((p.y - upper) / .075) ** 2)
+        wrist = math.exp(-((p.y - length + .055) / .045) ** 2)
+        shoulder = math.exp(-((p.y - .06) / .06) ** 2)
+        return .35 + 1.1 * elbow + .8 * wrist + .6 * shoulder
+    wrinkle(mesh, .0040, (0, 1, 0), .040, slack, seed)
+    wrinkle(mesh, .0015, (.3, 1, .2), .016, slack, seed + 5)
+
+    def seam(c, n):
+        """One narrow line of piping down the outside."""
+        return .5 + (3.5 - abs(math.degrees(math.atan2(c.x, -c.z)) - (8 if seed < 1 else -8))) / 14
+
+    def band(c, n):
+        return .5 + (.009 - abs(c.y - .135)) * 90
+    dress(mesh, "suit", seam, band)
     return merge(name, [mesh])
 
 
 # --- Bodies -----------------------------------------------------------------------
 
 def helmet(part, centre, colors):
-    """Full-face helmet looking towards +Y."""
+    """Full-face helmet looking towards +Y. Returns the shell; the rest joins the part."""
     c = Vector(centre)
-    rows, mats = [], []
-    rings, sides = 22, 44
+    rows = []
+    rings, sides = 34, 64
+
+    def shape(t, a, grow=1.0):
+        x, y, z = math.sin(t) * math.sin(a) * .128, math.sin(t) * math.cos(a) * .152, math.cos(t) * .148
+        front = max(0, math.cos(a))
+        if y > 0 and z < .01:  # Chin bar juts forward and squares off
+            y += .030 * min(1, (.01 - z) / .07) * front ** 1.5
+        if y < 0:  # Rolled tail at the neck
+            y -= .010 * math.exp(-((z + .085) / .025) ** 2)
+        if z < -.06:
+            x *= 1 - (-.06 - z) * 1.6
+        return c + Vector((x * grow, y * grow, z * grow))
     for i in range(rings + 1):
         t = math.pi * (i / rings) * .84 + .02
-        row = []
-        for k in range(sides + 1):
-            a = TAU * k / sides
-            x, y, z = math.sin(t) * math.sin(a) * .128, math.sin(t) * math.cos(a) * .152, math.cos(t) * .148
-            if y > 0 and z < -.01:  # Chin bar
-                y += .022 * min(1, -z / .05) * max(0, math.cos(a)) ** 2
-            if z < -.06:
-                x *= 1 - (-.06 - z) * 1.6
-            row.append(c + Vector((x, y, z)))
-        rows.append(row)
-    for i in range(rings):
-        for k in range(sides):
-            mid = (rows[i][k] + rows[i + 1][k + 1]) / 2 - c
-            angle = abs(math.degrees(math.atan2(mid.x, mid.y)))
-            if -.030 < mid.z < .046 and angle < 66:
-                mats.append("visor")
-            elif abs(mid.x) < .022 or mid.z < -.075:
-                mats.append(colors[1])
-            elif .05 < abs(mid.x) < .062:
-                mats.append("suit_accent")
-            else:
-                mats.append(colors[0])
-    part.grid(rows, mats)
+        rows.append([shape(t, TAU * k / sides) for k in range(sides + 1)])
+    shell = Part("shell")
+    shell.grid(rows, colors)
+    shell = shell.build(sharp=80)
+    mesh = shell.data
+    for layer, field in (("tint1", lambda p: max(.5 + (.026 - abs(p.x - .004)) * 40, .5 + (-.082 - p.z) * 40)),
+                         ("tint2", lambda p: .5 + (.0035 - abs(abs(p.x - .004) - .037)) * 60 if p.z > -.082 else 0)):
+        values = mesh.attributes.new(layer, "FLOAT", "POINT")
+        values.data.foreach_set("value", [max(0, min(1, field(v.co - c))) for v in mesh.vertices])
+    # Dark visor standing just proud of the shell.
+    visor = []
+    for i in range(9):
+        z = -.032 + .080 * i / 8
+        t = math.acos(z / .148)
+        visor.append([shape(t, math.radians(-66 + 132 * k / 32), 1.018) for k in range(33)])
+    part.grid(visor, "visor")
+    part.box(c + Vector((0, .176, -.075)), (.055, .012, .012), "trim", .004)
+    for s in (1, -1):
+        part.box(c + Vector((.052 * s, .160, -.085)), (.022, .012, .009), "trim", .003, turn=(0, 0, -24 * s))
+        part.box(c + Vector((.035 * s, .062, .139)), (.018, .030, .008), "trim", .003, turn=(-22, 0, 0))
     rim = [rows[-1][k] for k in range(sides)]
     part.tube(rim, .007, "trim", 8, closed=True)
     # Frame round the opening, peak, and the intercom microphone.
@@ -228,15 +256,18 @@ def helmet(part, centre, colors):
         chin = .022 * min(1, max(0, -z - .01) / .05) * math.cos(side) ** 2
         frame.append(c + Vector((math.sin(side) * .1295 * r, math.cos(side) * .1535 * r + chin, z)))
     part.tube(frame, .0045, "trim", 8, closed=True)
+    peak_mat = "trim"
     peak = []
     for reach, z in ((0, .066), (.035, .070), (.062, .064)):
         peak.append([c + Vector((math.sin(math.radians(a)) * (.118 + reach * .4), math.cos(math.radians(a)) * (.138 + reach), z))
                      for a in range(-52, 53, 8)])
-    part.grid(peak, colors[1])
+    part.grid(peak, peak_mat)
     part.tube([c + Vector((.128, .02, -.05)), c + Vector((.122, .10, -.075)), c + Vector((.05, .165, -.07))], .004, "trim", 6)
     for s in (1, -1):
         part.lathe([(0, .016), (.008, .014), (.009, .001)], "metal", 14,
                    at=Matrix.Translation(c + Vector((.124 * s, .012, .004))) @ Matrix.Rotation(0 if s > 0 else math.pi, 4, "Z"))
+    bpy.data.objects.remove(shell)
+    return mesh
 
 
 def body_mesh(x0, arms=None, seed=0.0):
@@ -253,7 +284,15 @@ def body_mesh(x0, arms=None, seed=0.0):
     for points in arms or []:
         chain(part, points, [.062, .056, .050, .046, .038][:len(points)], 16)
     mesh = fuse(part, .0085, 4, 7000)
-    wrinkle(mesh, .0065, (0, .5, 1), .055, lambda p: 1.0, seed)
+    def slack(p):
+        """Loose cloth gathers at the hips, knees and under the arms."""
+        hip = math.exp(-((p.y + .20) / .09) ** 2) * (p.z < .66)
+        knee = math.exp(-((p.y - .20) / .08) ** 2)
+        ankle = math.exp(-((p.y - .50) / .06) ** 2)
+        waist = math.exp(-((p.z - .62) / .07) ** 2) * (p.y < -.2)
+        return .45 + .9 * hip + .8 * knee + .9 * ankle + .7 * waist
+    wrinkle(mesh, .0062, (0, .5, 1), .060, slack, seed)
+    wrinkle(mesh, .0020, (.2, 1, .4), .022, slack, seed + 7)
 
     dress(mesh, "suit")
     return mesh
@@ -294,6 +333,27 @@ def belts(part, body, x0):
                at=Matrix.Translation(buckle) @ Matrix.Rotation(TAU / 4, 4, "Z") @ Matrix.Rotation(math.radians(-15), 4, "Y"))
 
 
+def suit_details(part, body, x0):
+    """Zip, collar band and chest patches."""
+    tree = BVHTree.FromPolygons([v.co for v in body.vertices], [p.vertices[:] for p in body.polygons])
+
+    def on_chest(x, z, lift=.0025):
+        hit, normal, _, _ = tree.ray_cast(Vector((x, .6, z)), Vector((0, -1, 0)), 2)
+        return hit + normal * lift
+    part.grid([[on_chest(x0 + e * .006, .64 + .26 * k / 14) for e in (-1, 0, 1)] for k in range(15)], "trim")
+    part.tube([(x0 + math.sin(TAU * k / 20) * .068, -.425 + math.cos(TAU * k / 20) * .066, .955) for k in range(20)], .011, "suit", 8, closed=True)
+    for name, x, z, w, h in (("patch_a", .112, .800, .062, .026), ("patch_b", -.112, .800, .062, .026), ("patch_c", .035, .860, .050, .016)):
+        a, b, c, d = LABELS[name]
+        for i in range(4):
+            for j in range(2):
+                quad, uv = [], []
+                for di, dj in ((0, 0), (1, 0), (1, 1), (0, 1)):
+                    u, v = (i + di) / 4, (j + dj) / 2
+                    quad.append(on_chest(x0 - x + (.5 - u) * w, z + (v - .5) * h, .004))
+                    uv.append((a + (c - a) * u, b + (d - b) * v))
+                part.add(quad, [(0, 1, 2, 3)], "labels", [uv])
+
+
 def collar(part, x0):
     """Neck restraint that rests on the shoulders."""
     part.tube([(x0 + math.sin(math.radians(a)) * .105, -.455 - math.cos(math.radians(a)) * .06, .955 - .012 * abs(math.sin(math.radians(a))))
@@ -308,8 +368,9 @@ def driver(x0):
     belts(extra, mesh, x0)
     collar(extra, x0)
     head = Part("DriverHead")
-    helmet(head, (x0, -.425, 1.125), ("helmet", "helmet_dark"))
-    return [merge("Driver", [mesh], extra), head.build(sharp=50)]
+    shell = helmet(head, (x0, -.425, 1.125), "helmet")
+    suit_details(extra, mesh, x0)
+    return [merge("Driver", [mesh], extra), merge("DriverHead", [shell], head)]
 
 
 def codriver(x0, page):
@@ -324,12 +385,13 @@ def codriver(x0, page):
     boots(extra, x0)
     belts(extra, mesh, x0)
     collar(extra, x0)
-    helmet(extra, (x0, -.405, 1.115), ("helmet_dark", "helmet"))
+    shell = helmet(extra, (x0, -.405, 1.115), "helmet_dark")
+    suit_details(extra, mesh, x0)
     extra.box((0, 0, -.008), (.235, .165, .010), "glove_dark", .003, at=book)
     page(extra, book @ Matrix.Translation((-.058, 0, .0005)), .112, .150)
     page(extra, book @ Matrix.Translation((.058, 0, .0005)), .112, .150)
     extra.tube([book @ Vector((0, -.08 + .16 * k / 24, .003 + .004 * (k % 2))) for k in range(25)], .0016, "metal", 5)
-    meshes = [mesh]
+    meshes = [mesh, shell]
     for right in (True, False):
         glove = hand("glove", right, .008)
         s = 1 if right else -1

@@ -12,10 +12,12 @@ uniform float roughness = 0.6;
 uniform float metallic = 0.0;
 uniform vec3 glow : source_color = vec3(0.0);
 uniform float glow_strength = 0.0;
-uniform int kind = 0; // 0 hard, 1 carbon fibre, 2 suede, 3 leather or moulded plastic, 4 woven cloth
+uniform int kind = 0; // 0 hard, 1 carbon fibre, 2 suede, 3 leather or moulded plastic, 4 woven cloth, 5 wire mesh
 uniform float scale = 12.0; // Detail tiles per metre.
 uniform float grain = 0.0; // Depth of the surface pattern.
 uniform float wear = 0.0; // Scratches and rubbed edges.
+uniform bool mapped = false; // Lay the pattern by UV in metres, for cloth that bends.
+uniform float bounce = 0.24; // Daylight scattered around inside the cabin.
 uniform bool pictured = false; // Colour comes from the label sheet.
 uniform sampler2D picture : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D detail_tex : filter_linear_mipmap, repeat_enable; // R grain, G weave, B grime, A scratches
@@ -43,6 +45,9 @@ void vertex() {
 }
 
 void fragment() {
+	if (!(dot(NORMAL, NORMAL) > 0.25)) {
+		NORMAL = VIEW; // Sliver triangles have no direction of their own.
+	}
 	vec3 base = color;
 	float rough = roughness;
 	float metal = metallic;
@@ -75,11 +80,36 @@ void fragment() {
 		p = spot.zy;
 		u = axis_z;
 	}
+	if (mapped) {
+		p = UV;
+		vec3 across = dFdx(VERTEX);
+		vec3 down = dFdy(VERTEX);
+		vec2 step_x = dFdx(UV);
+		vec2 step_y = dFdy(UV);
+		u = normalize(across * step_y.y - down * step_x.y + vec3(1e-6)) * sign(step_x.x * step_y.y - step_y.x * step_x.y);
+		v = normalize(cross(NORMAL, u));
+	}
 	vec4 broad = texture(detail_tex, p * 2.3 + 0.37);
 	float near = 1.0 - smoothstep(0.7, 2.6, length(VERTEX));
-	if (near > 0.0 && kind == 1) {
+	float hole = 0.0;
+	if (kind == 5) {
+		// Hexagons of wire over darkness; blends to an even tone far away.
+		vec2 q = p * 62.0;
+		vec2 grid = vec2(1.0, 1.7320508);
+		vec2 a = mod(q, grid) - grid * 0.5;
+		vec2 b = mod(q - grid * 0.5, grid) - grid * 0.5;
+		vec2 cell = dot(a, a) < dot(b, b) ? a : b;
+		vec2 fold = abs(cell);
+		float reach = max(fold.x, dot(fold, grid * 0.5));
+		float blur = max(fwidth(q.x), fwidth(q.y));
+		hole = mix(1.0 - smoothstep(0.37 - blur, 0.37 + blur, reach), 0.55, smoothstep(0.35, 0.9, blur));
+		base = mix(base, vec3(0.002), hole);
+		rough = mix(rough, 1.0, hole);
+		shine *= 1.0 - hole;
+	} else if (near > 0.0 && kind == 1) {
 		// Two-by-two twill: each tow is a small rounded bar that catches light its own way.
 		vec2 q = p * 420.0;
+		near *= 1.0 - smoothstep(0.35, 0.9, max(fwidth(q.x), fwidth(q.y)));
 		vec2 cell = floor(q);
 		vec2 in_cell = fract(q) - 0.5;
 		bool warp = mod(cell.x + cell.y, 4.0) < 2.0;
@@ -98,13 +128,13 @@ void fragment() {
 	}
 	if (kind == 2 || kind == 4) {
 		// Fibres standing up catch light at the edge.
-		float rim = pow(1.0 - abs(dot(NORMAL, VIEW)), 3.0);
+		float rim = pow(clamp(1.0 - abs(dot(NORMAL, VIEW)), 0.0, 1.0), 3.0);
 		base += (base * 0.9 + 0.012) * rim;
 		shine = 0.2;
 	}
 	// Handling marks: uneven colour, dull patches, bright scratches.
-	base *= 0.86 + 0.28 * broad.b;
-	rough = clamp(rough + (broad.b - 0.5) * 0.34, 0.04, 1.0);
+	base *= 0.94 + 0.12 * broad.b;
+	rough = clamp(rough + (broad.b - 0.5) * 0.45 * rough, 0.04, 1.0);
 	if (wear > 0.0) {
 		float scratch = texture(detail_tex, p * 5.0).a * wear * near;
 		rough = mix(rough, 0.55, scratch * 0.7);
@@ -115,8 +145,8 @@ void fragment() {
 	if (outside > 0.5 && dirt > 0.0) {
 		float lump = texture(mud_tex, p * 1.7).a;
 		float cover = outside > 1.5 ? 0.85 : 1.0 - smoothstep(0.15, 0.8, spot.y);
-		float mud = smoothstep(0.55, 1.0, cover * dirt * 1.2 + (lump - 0.5) * 0.7 + (1.0 - occlusion) * 0.25 * dirt);
-		mud = max(mud, dirt * 0.22 * cover);
+		float mud = (1.0 - hole) * smoothstep(0.55, 1.0, cover * dirt * 1.2 + (lump - 0.5) * 0.7 + (1.0 - occlusion) * 0.25 * dirt);
+		mud = max(mud, dirt * 0.22 * cover * (1.0 - hole));
 		base = mix(base, mud_color * (0.65 + 0.4 * lump), mud);
 		rough = mix(rough, 0.96, mud);
 		metal *= 1.0 - mud;
@@ -126,7 +156,7 @@ void fragment() {
 	ROUGHNESS = rough;
 	METALLIC = metal;
 	SPECULAR = shine;
-	EMISSION = light;
+	EMISSION = light + (outside < 0.5 ? base * bounce * (1.0 - metal) * mix(0.25, 1.0, occlusion) * (0.75 + 0.25 * facing.y) : vec3(0.0));
 	// Light bouncing around the cabin keeps corners from going black.
 	AO = mix(outside > 0.5 ? 0.25 : 0.30, 1.0, occlusion);
 	AO_LIGHT_AFFECT = 0.15;

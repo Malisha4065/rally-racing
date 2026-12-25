@@ -17,12 +17,12 @@ func _ready() -> void:
 
 	for part: String in ["Body", "Details", "Glass", "Cockpit", "SteeringWheel", "Display",
 			"Shifter", "Handbrake", "WiperLeft", "WiperRight", "PaddleLeft", "PaddleRight",
-			"Driver", "DriverHead", "Codriver", "HandLeft", "HandRight", "UpperArm", "ForeArm"]:
+			"Driver", "DriverHead", "Codriver", "HandLeft", "HandRight", "ArmLeft", "ArmRight"]:
 		if not model._parts.has(part):
 			_check("model has a " + part, false)
 	var size: AABB = model._parts.Body.get_aabb()
-	_check("body is %.2f m long, %.2f m wide" % [size.size.z, size.size.x],
-			absf(size.size.z - 4.05) < 0.15 and absf(size.size.x - 1.76) < 0.12)
+	_check("body is %.2f m long, %.2f m wide over the arches" % [size.size.z, size.size.x],
+			absf(size.size.z - 4.05) < 0.15 and absf(size.size.x - 1.89) < 0.06)
 	_check("nose points forward", model._parts.SteeringWheel.position.z < 0.0)
 	_check("driver sits on the left", model._parts.SteeringWheel.position.x < 0.0)
 
@@ -77,7 +77,7 @@ func _ready() -> void:
 	await _wait(3.0)
 	_check("dash shows the speed (%d km/h)" % roundi(model.dash._shown_speed),
 			absf(model.dash._shown_speed - car.forward_speed() * 3.6) < 25.0 and model.dash._shown_speed > 20.0)
-	_check("dust builds up while driving", model.dirt > 0.0)
+	_check("dust builds up while driving", model.dirt > CarModel.FRESH_DIRT)
 	print("RESULT: ", "PASS" if _failures == 0 else "%d FAILED" % _failures)
 	get_tree().quit(_failures)
 
@@ -97,13 +97,13 @@ func _check_hands(car: Car) -> void:
 		loose += int(off[0] or off[1])
 		both_loose += int(off[0] and off[1])
 		for arm in model.crew.arms:
-			var elbow: Vector3 = arm.upper.transform * Vector3(0, 0, -CrewPose.UPPER)
-			worst_gap = maxf(worst_gap, elbow.distance_to(arm.fore.position))
+			worst_gap = maxf(worst_gap, absf(arm.shoulder.distance_to(arm.elbow) - CrewPose.UPPER))
+			worst_gap = maxf(worst_gap, absf(arm.elbow.distance_to(arm.wrist) - CrewPose.FORE))
 			var home := Vector3(-0.36 + CrewPose.SHOULDER.x * arm.side, CrewPose.SHOULDER.y, CrewPose.SHOULDER.z)
-			stretched = maxf(stretched, arm.upper.position.distance_to(home))
+			stretched = maxf(stretched, arm.shoulder.distance_to(home))
 	_check("hands take a fresh hold when winding lock to lock (%d%% of the time)" % (loose / 4.8), loose > 5 and loose < 240)
 	_check("one hand always holds the wheel", both_loose == 0)
-	_check("elbows stay joined (%.0f mm)" % (worst_gap * 1000.0), worst_gap < 0.005)
+	_check("arms keep their length (%.0f mm off)" % (worst_gap * 1000.0), worst_gap < 0.005)
 	_check("shoulders stay in the seat (%.0f mm)" % (stretched * 1000.0), stretched < 0.14)
 	car.steer = 0.0
 	await _wait(0.5)

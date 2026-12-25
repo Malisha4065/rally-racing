@@ -21,7 +21,8 @@ N = 512
 LABELS = {
     "switches": (0, 0, .5, .431), "wheel": (.5, 0, .9, .283), "notes": (0, .45, .4, .98), "badge": (.5, .3, .9, .38),
     "warning": (.42, .45, .58, .61), "power": (.60, .45, .76, .61), "pad": (.80, .45, .98, .61),
-    "strip": (.42, .88, .98, .96),
+    "strip": (.42, .88, .98, .96), "patch_a": (.42, .624, .62, .708), "patch_b": (.64, .624, .84, .708), "patch_c": (.86, .650, .98, .688),
+    "tyre": (.42, .72, .98, .80), "plate": (.42, .81, .72, .878),
 }
 
 
@@ -68,7 +69,7 @@ def detail():
 def labels():
     s = Sheet("labels", {"black": (.010, .010, .011), "white": (.62, .62, .60), "grey": (.09, .09, .095), "orange": (.80, .20, .02),
                          "red": (.55, .02, .015), "yellow": (.85, .55, .02), "blue": (.02, .10, .45), "paper": (.70, .67, .58),
-                         "ink": (.03, .04, .12), "rule": (.42, .50, .60)})
+                         "ink": (.03, .04, .12), "rule": (.42, .50, .60), "rubber": (.0234, .0226, .0216), "worn": (.30, .30, .28)})
     s.rect(0, 0, 1, 1, "black")
     # Switch panel. Positions match switch_panel() in skarn_cockpit.py.
     k = .5 / .29
@@ -121,6 +122,19 @@ def labels():
     s.rect(.80, .45, .98, .61, "orange")
     s.text("KVISTA", (.89, .53), .042, "white")
     s.text("NORTHERN GRAVEL CUP", (.70, .92), .046, "white")
+    s.rect(.42, .624, .62, .708, "white")
+    s.text("KVISTA", (.52, .666), .052, "blue")
+    s.rect(.64, .624, .84, .708, "orange")
+    s.text("FJELLUM", (.74, .666), .044, "white")
+    s.rect(.86, .650, .98, .688, "white")
+    s.text("TORSVIK", (.92, .669), .024, "black", 0)
+    s.rect(.42, .72, .98, .80, "rubber")
+    s.text("KVISTA", (.56, .76), .072, "worn")
+    s.text("GRAVEL K4", (.82, .765), .044, "worn")
+    s.text("205/65 R15  94T", (.82, .732), .018, "worn", 0)
+    s.rect(.42, .81, .72, .878, "white")
+    s.rect(.42, .81, .45, .878, "blue")
+    s.text("NRV 040", (.585, .844), .062, "black", 0)
     s.render(os.path.join(OUT, "car_labels.webp"), 1536, 88, 8)
 
 

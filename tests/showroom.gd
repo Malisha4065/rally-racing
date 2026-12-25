@@ -26,6 +26,7 @@ func _ready() -> void:
 	add_child(car)
 	car.place(Transform3D(Basis.IDENTITY, Vector3(0, 0.02, 0)))
 	car.model.dirt = float(args[1]) if args.size() > 1 else 0.0
+	car.model._show_dirt()
 	car.throttle = 0.0
 	if args.size() > 2:
 		car.damage.take(Vector3(-0.55, 0.6, -2.0), Vector3(0.2, 0, 1).normalized(), 15.0)

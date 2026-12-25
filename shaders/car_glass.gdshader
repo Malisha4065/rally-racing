@@ -4,6 +4,8 @@ render_mode cull_disabled, depth_draw_never, shadows_disabled;
 // Tinted from outside, almost clear from the driver's seat.
 
 // COLOR.r = distance to the edge of the pane.
+uniform bool cover = false; // A clear lamp cover instead of a window.
+uniform vec3 tint : source_color = vec3(0.5);
 uniform sampler2D detail_tex : filter_linear_mipmap, repeat_enable;
 
 varying vec3 spot;
@@ -40,12 +42,16 @@ float cracks(vec3 place) {
 }
 
 void fragment() {
-	float edge = pow(1.0 - abs(dot(NORMAL, VIEW)), 3.0);
+	float edge = pow(clamp(1.0 - abs(dot(NORMAL, VIEW)), 0.0, 1.0), 3.0);
 	ALBEDO = vec3(0.015, 0.02, 0.022);
 	METALLIC = 0.0;
-	ROUGHNESS = 0.04;
-	if (FRONT_FACING) {
-		SPECULAR = 0.7;
+	ROUGHNESS = 0.07;
+	if (cover) {
+		ALBEDO = tint;
+		SPECULAR = 0.6;
+		ALPHA = 0.10 + 0.55 * edge;
+	} else if (FRONT_FACING) {
+		SPECULAR = 0.9;
 		ALPHA = 0.52 + 0.4 * edge;
 	} else {
 		SPECULAR = 0.0;
@@ -55,7 +61,7 @@ void fragment() {
 		ALPHA = 0.018 + 0.05 * smear * smear * (1.6 - COLOR.r);
 	}
 	// Black printed border.
-	float border = 1.0 - smoothstep(0.14, 0.26, COLOR.r);
+	float border = cover ? 0.0 : 1.0 - smoothstep(0.14, 0.26, COLOR.r);
 	ALBEDO = mix(ALBEDO, vec3(0.008), border);
 	ALPHA = mix(ALPHA, 1.0, border);
 	if (can_dent > 0.5 && dent_count > 0) {

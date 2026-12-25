@@ -22,8 +22,10 @@ enum Place { WHEEL, HANDBRAKE, LEVER }
 class Arm:
 	var side := 1  ## -1 left, 1 right.
 	var hand: Node3D
-	var upper: Node3D
-	var fore: Node3D
+	var bones: Skeleton3D
+	var shoulder := Vector3.ZERO
+	var elbow := Vector3.ZERO
+	var wrist := Vector3.ZERO
 	var grip := 0.0  ## Held spot on the rim, turning with the wheel.
 	var from_angle := 0.0
 	var regrip := 1.0  ## 0-1 through taking a fresh hold; 1 = holding.
@@ -57,16 +59,44 @@ func _init(car: Car, parts: Dictionary) -> void:
 		var arm := Arm.new()
 		arm.side = side
 		arm.hand = parts.HandLeft if side < 0 else parts.HandRight
-		arm.upper = parts.UpperArm
-		arm.fore = parts.ForeArm
-		if side > 0:
-			arm.upper = parts.UpperArm.duplicate()
-			arm.fore = parts.ForeArm.duplicate()
-			parts.UpperArm.get_parent().add_child(arm.upper)
-			parts.ForeArm.get_parent().add_child(arm.fore)
+		arm.bones = _give_bones(parts.ArmLeft if side < 0 else parts.ArmRight)
 		arm.grip = HOME[side]
 		arms.append(arm)
 	pose(0.0)
+
+
+## Turns the straight sleeve into a skin over two bones, folding softly at the elbow.
+static func _give_bones(sleeve: MeshInstance3D) -> Skeleton3D:
+	var skeleton := Skeleton3D.new()
+	for bone: String in ["upper", "fore"]:
+		skeleton.add_bone(bone)
+	var skin := Skin.new()
+	skin.add_bind(0, Transform3D.IDENTITY)
+	skin.add_bind(1, Transform3D(Basis.IDENTITY, Vector3(0, 0, UPPER)))
+	var bent := ArrayMesh.new()
+	for surface in sleeve.mesh.get_surface_count():
+		var arrays := sleeve.mesh.surface_get_arrays(surface)
+		var places: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var bones := PackedInt32Array()
+		var weights := PackedFloat32Array()
+		var cloth := PackedVector2Array()
+		for place in places:
+			var fore := smoothstep(UPPER - 0.055, UPPER + 0.055, -place.z)
+			bones.append_array([0, 1, 0, 0])
+			weights.append_array([1.0 - fore, fore, 0.0, 0.0])
+			cloth.append(Vector2(absf(atan2(place.x, place.y)) * 0.048, -place.z))
+		arrays[Mesh.ARRAY_BONES] = bones
+		arrays[Mesh.ARRAY_WEIGHTS] = weights
+		arrays[Mesh.ARRAY_TEX_UV] = cloth
+		arrays[Mesh.ARRAY_TANGENT] = null
+		bent.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	sleeve.mesh = bent
+	sleeve.skin = skin
+	sleeve.transform = Transform3D.IDENTITY
+	sleeve.add_sibling(skeleton)
+	sleeve.reparent(skeleton, false)
+	sleeve.skeleton = NodePath("..")
+	return skeleton
 
 
 func pose(dt: float) -> void:
@@ -188,8 +218,12 @@ func _reach(arm: Arm, target: Transform3D) -> void:
 	var pole := Vector3(0.55 * arm.side, -1.0, 0.1)
 	pole = (pole - ahead * pole.dot(ahead)).normalized()
 	var elbow := shoulder + ahead * along + pole * out
-	arm.upper.transform = _limb(shoulder, elbow, pole)
-	arm.fore.transform = _limb(elbow, wrist, pole)
+	arm.shoulder = shoulder
+	arm.elbow = elbow
+	arm.wrist = wrist
+	var upper := _limb(shoulder, elbow, pole)
+	arm.bones.set_bone_global_pose(0, upper)
+	arm.bones.set_bone_global_pose(1, _limb(elbow, wrist, pole))
 
 
 func _limb(from: Vector3, to: Vector3, outward: Vector3) -> Transform3D:
