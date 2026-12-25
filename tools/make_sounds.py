@@ -2,9 +2,11 @@
 
 Run with Blender, because its Python includes numpy:
 flatpak run org.blender.Blender -b --factory-startup -P "$PWD/tools/make_sounds.py"
+Add "-- v8" to make only that part again.
 """
 import os
 import struct
+import sys
 
 import numpy as np
 
@@ -171,6 +173,63 @@ def engine():
         save(f"engine_mech_{i}", level(mechanical(rpm), 0.10 + 0.03 * i), True)
 
 
+# A big V8 with a cross-plane crank. The banks do not fire in turn, so each
+# exhaust pulse train is uneven, which is what makes it burble.
+V8_BANDS = [800, 1400, 2200, 3100, 4100, 5200, 6300]
+V8_ORDER = "LRRLRLLR"
+
+
+def v8_exhaust(rpm, on_load):
+    rate = rpm / 120 * PER_CYCLE
+    t = np.arange(COUNT) / rate
+    crank = 60 / rpm / 360
+    crack = (0.00030 if on_load else 0.0008) + 7 * crank
+    push = 170 * crank
+    kernel = t / crack * np.exp(1 - t / crack)
+    kernel += (0.45 if on_load else 0.6) * np.where(t < push, np.sin(np.pi * t / push), 0)
+    banks = {"L": np.zeros(COUNT), "R": np.zeros(COUNT)}
+    lengths = rng.uniform(0.0, 0.8, 8)  # Pipe for each cylinder, in ms.
+    strengths = rng.uniform(0.86, 1.08, 8)
+    for cycle in range(CYCLES):
+        for k, bank in enumerate(V8_ORDER):
+            at = (cycle + k / 8 + rng.normal(0, 0.0010 if on_load else 0.004)) * PER_CYCLE + lengths[k] * 0.001 * rate
+            low_index = int(np.floor(at))
+            strength = strengths[k] * max(0.05, 1 + rng.normal(0, 0.06 if on_load else 0.28))
+            banks[bank][low_index % COUNT] += strength * (1 - at + low_index)
+            banks[bank][(low_index + 1) % COUNT] += strength * (at - low_index)
+
+    def pipe(length):
+        def answer(f):
+            s = 1j * f
+            bounce = 0.55 / (1 + s / 800) * np.exp(-2j * np.pi * f * length)
+            a = 1 / (1 + bounce) * s / (s + 45)
+            a *= peak(f, 95, 0.5, 1.1) * peak(f, 240, 0.4, 0.9) * peak(f, 780, 0.4, 0.9 if on_load else 0.2)
+            a *= peak(f, 2100, 0.4, 0.8 if on_load else 0.0)
+            return a * low(3400 if on_load else 1500, 1)(f) * low(12000, 6)(f)
+        return answer
+    # The near pipe is louder than the far one.
+    x = np.zeros(COUNT)
+    for bank, gain, length in (("L", 1.0, 0.0112), ("R", 0.62, 0.0131)):
+        pulses = banks[bank]
+        beat = spread(pulses, kernel)
+        beat -= beat.mean()
+        gust = spread(pulses, np.exp(-t / (70 * crank)) * np.minimum(t / (8 * crank), 1))
+        hiss = shape(noise(COUNT) * gust, band(500, 4500, 1), rate)
+        x += gain * shape(beat / rms(beat) + hiss / rms(hiss) * (0.26 if on_load else 0.16), pipe(length), rate)
+    x = np.tanh(x / rms(x) * (1.05 if on_load else 0.6))
+    return shape(x, lambda f: low(13000, 6)(f) * high(28)(f), rate)
+
+
+def v8():
+    global rng
+    before, rng = rng, np.random.default_rng(8)
+    for i, rpm in enumerate(V8_BANDS):
+        share = i / (len(V8_BANDS) - 1)
+        save(f"v8_on_{i}", level(v8_exhaust(rpm, True), 0.15 + 0.10 * share), True)
+        save(f"v8_off_{i}", level(v8_exhaust(rpm, False), 0.10 + 0.045 * share), True)
+    rng = before
+
+
 def turbo():
     count = RATE * 2
     t = np.arange(count) / RATE
@@ -330,6 +389,8 @@ def knocks():
 
 
 os.makedirs(OUT, exist_ok=True)
-for make in (engine, turbo, gearbox, pops, road, knocks, desert):
-    make()
+wanted = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+for make in (engine, turbo, gearbox, pops, road, knocks, desert, v8):
+    if not wanted or make.__name__ in wanted:
+        make()
 print("DONE", len(os.listdir(OUT)))
