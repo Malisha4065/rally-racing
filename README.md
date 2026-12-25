@@ -35,6 +35,6 @@ Press G to switch between:
 ## Tests
 
 ```
-godot --headless --fixed-fps 120 --path . res://tests/physics_test.tscn
-godot --headless --fixed-fps 120 --path . res://tests/gearbox_test.tscn
+tests/run.sh          # everything, in parallel
+tests/run.sh stage    # only tests whose name matches
 ```

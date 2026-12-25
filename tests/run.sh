@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Runs the tests in parallel. Each one stops at once if a script fails to load.
+# Usage: tests/run.sh [name filter]
+cd "$(dirname "$0")/.." || exit 1
+jobs_list=(
+	"physics:--fixed-fps 120 res://tests/physics_test.tscn"
+	"gearbox:--fixed-fps 120 res://tests/gearbox_test.tscn"
+	"stage-4065:res://tests/stage_test.tscn -- 4065"
+	"stage-1:res://tests/stage_test.tscn -- 1"
+	"stage-2:res://tests/stage_test.tscn -- 2"
+	"stage-3:res://tests/stage_test.tscn -- 3"
+	"stage-99:res://tests/stage_test.tscn -- 99"
+)
+run_one() {
+	local name="${1%%:*}" args="${1#*:}" log pid status
+	log="$(mktemp)"
+	# shellcheck disable=SC2086
+	timeout "${TEST_TIMEOUT:-60}" godot --headless --path . $args >"$log" 2>&1 &
+	pid=$!
+	while kill -0 "$pid" 2>/dev/null; do
+		grep -qE "Parse Error|Failed to load script" "$log" && kill "$pid" 2>/dev/null
+		sleep 0.2
+	done
+	wait "$pid"; status=$?
+	grep -q "RESULT: PASS" "$log" && ! grep -q "SCRIPT ERROR" "$log" && status=0 || status=1
+	{ echo "== $name: $([ $status = 0 ] && echo PASS || echo FAILED)"
+	  grep -vE "^$|Godot Engine" "$log"; } | flock /tmp cat
+	rm -f "$log"
+	return $status
+}
+export -f run_one
+printf '%s\n' "${jobs_list[@]}" | grep -E "${1:-.}" | xargs -d '\n' -P 4 -I{} bash -c 'run_one "$1"' _ {}
