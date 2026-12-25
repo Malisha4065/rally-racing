@@ -54,11 +54,12 @@ V cycles through Low, Medium (default), High and Ultra, and the choice is saved.
 Medium is meant for laptops with integrated graphics. High and Ultra need a
 dedicated graphics card.
 
-## Rebuilding the models
+## Rebuilding the models and sounds
 
 ```
 flatpak run org.blender.Blender -b --factory-startup -P "$PWD/blender/make_forest.py"
 flatpak run org.blender.Blender -b --factory-startup -P "$PWD/blender/make_skarn.py"
+flatpak run org.blender.Blender -b --factory-startup -P "$PWD/tools/make_sounds.py"
 ```
 
 The voice clips come from [Piper](https://github.com/rhasspy/piper), an offline
@@ -75,6 +76,7 @@ tests/run.sh          # everything, in parallel
 tests/run.sh stage    # only tests whose name matches
 tests/show.sh benchmark          # graphics timings, on screen
 tests/show.sh screenshot /tmp 1500   # autopilot drive with pictures
+tests/show.sh record /tmp 700        # autopilot drive with sound recordings
 ```
 
 ## Credits

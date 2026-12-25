@@ -44,6 +44,8 @@ func _init(path: StagePath) -> void:
 		for word in note.words():
 			_load_clip(word)
 		_load_clip(note.link)
+	SoundBuses.set_up()
+	_speaker.bus = SoundBuses.CODRIVER
 	add_child(_speaker)
 	restart(path.start_distance())
 

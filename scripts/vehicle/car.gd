@@ -2,6 +2,9 @@ class_name Car
 extends RigidBody3D
 ## Rally car simulated with four suspension rays and a slip-based tyre model.
 
+## The car was put somewhere new, rather than driven there.
+signal placed
+
 const SUBSTEPS := 4
 const RAY_TOP := 0.8
 const MIN_SLIP_SPEED := 3.0
@@ -99,6 +102,13 @@ func brake_pedal() -> float:
 	return _brake_pedal
 
 
+## How hard the engine is pulling, from 0 to 1.
+func engine_effort() -> float:
+	if not drivetrain.running or drivetrain.limiter_active or drivetrain.is_shifting():
+		return 0.0
+	return _drive_pedal
+
+
 func forward_speed() -> float:
 	return -global_basis.z.dot(linear_velocity)
 
@@ -120,6 +130,7 @@ func place(at: Transform3D) -> void:
 	for wheel in wheels:
 		wheel.spin = 0.0
 	reset_physics_interpolation()
+	placed.emit()
 
 
 func _physics_process(dt: float) -> void:

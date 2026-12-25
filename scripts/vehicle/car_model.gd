@@ -140,6 +140,10 @@ func toggle_wipers() -> void:
 	wiping = not wiping
 
 
+func wiper_moving() -> bool:
+	return _wipe_phase > 0.0 and _wipe_phase < 0.5
+
+
 func _process(dt: float) -> void:
 	_turn("SteeringWheel", Vector3.UP, -car.steer * WHEEL_TURN)
 	_materials.brakelight.set_shader_parameter("glow_strength", 7.0 if car.brake_pedal() > 0.05 else 0.0)

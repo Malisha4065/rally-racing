@@ -7,6 +7,7 @@ var stage: Stage
 var car: Car
 var camera: CarCamera
 var codriver: Codriver
+var sound: CarSound
 var is_loaded := false
 var quality := Quality.saved()
 var _sky := DaySky.new()
@@ -28,6 +29,8 @@ func _ready() -> void:
 	camera.make_current()
 	camera.set_view(CarCamera.View.COCKPIT)
 	camera.snap()
+	sound = CarSound.new(car)
+	add_child(sound)
 	codriver = Codriver.new(stage.path)
 	codriver.load_settings()
 	add_child(codriver)
@@ -48,6 +51,7 @@ func _process(dt: float) -> void:
 	stage.stream(car.global_position)
 	codriver.advance(stage.progress, car.linear_velocity.length(), dt)
 	car.model.dash.stage_distance = stage.stage_distance()
+	sound.set_inside(camera.view == CarCamera.View.COCKPIT)
 	_hud.set_compact(camera.view == CarCamera.View.COCKPIT)
 	if car.global_position.y < stage.path.natural_height(car.global_position.x, car.global_position.z) - 40.0:
 		reset_car()
