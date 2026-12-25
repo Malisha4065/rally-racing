@@ -3,7 +3,7 @@
 A desktop rally game made with Godot 4.8, with models made in Blender.
 All cars, brands and sponsors are fictional.
 
-**Status:** early development (milestone 1: one complete forest stage).
+**Status:** early development. Milestone 1, one complete forest stage, is playable.
 
 ## Run it
 
@@ -25,8 +25,23 @@ Open the folder in Godot 4.8, or run `godot --path .`
 | Codriver: voice, icons or off | N | - |
 | Codriver calls earlier or later | B | - |
 | Change graphics quality | V | - |
-| Reset car | R | Back |
-| Quit | Esc | - |
+| Back on the road (+10 s) | R | Back |
+| Pause | Esc or P | Start |
+
+## Driving a stage
+
+The codriver reads the first notes and counts you down from five. You can rev
+the engine on the line, but the car is held until "go".
+
+- **Splits:** boards at a quarter, half and three quarters of the way show your
+  time, compared with your best run.
+- **Penalties:** 10 seconds for putting the car back on the road with R, and 10
+  seconds for a shortcut that skips more than 25 m of road.
+- **Damage:** hits bend the body and hurt the engine, gearbox, steering or
+  suspension. The car can always limp to the finish, and a restart repairs it.
+  Options can turn damage off or make it affect looks only.
+
+Your best times and options are kept on your own computer, in Godot's user folder.
 
 ## Transmission
 

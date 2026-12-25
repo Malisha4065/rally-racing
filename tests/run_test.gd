@@ -14,7 +14,7 @@ var _news: Array[String] = []
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	Records.file_path = "user://test_records.cfg"
+	Records.file_path = "user://test_records_run.cfg"
 	DirAccess.remove_absolute(Records.file_path)
 	_check("clock reads well", Records.clock(462.34) == "7:42.34" and Records.clock(59.999, 1) == "0:59.9"
 			and Records.clock(5.05) == "0:05.05" and Records.gap(-1.5) == "-1.50")

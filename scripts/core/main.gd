@@ -3,6 +3,7 @@ extends Node3D
 
 signal loaded
 
+const RESULTS_WAIT := 2.2  ## Seconds between the finish and the results.
 const RESET_WAIT := 1.0  ## Seconds between resets.
 
 ## Set before adding to the tree to start driving at once, for tests.
@@ -15,15 +16,32 @@ var codriver: Codriver
 var sound: CarSound
 var run: StageRun
 var driver: PlayerDriver
+var menu: Menu
 var is_loaded := false
 var quality := Quality.saved()
 var _sky := DaySky.new()
 var _hud: Hud
+var _menu_camera := Camera3D.new()
+var _menu_time := 0.0
 var _reset_wait := 0.0
 var _off_time := 0.0
 
 
 func _ready() -> void:
+	apply_window()
+	menu = Menu.new(self)
+	menu.visible = not autostart
+	add_child(menu)
+	if not autostart:
+		menu.open(Menu.Page.LOADING)
+		# Let the loading page appear before the work starts.
+		await get_tree().process_frame
+		await get_tree().process_frame
+	menu.start_pressed.connect(start_stage)
+	menu.resume_pressed.connect(resume)
+	menu.restart_pressed.connect(restart_stage)
+	menu.main_menu_pressed.connect(show_main_menu)
+	menu.quit_pressed.connect(get_tree().quit)
 	add_child(_sky)
 	stage = Stage.new(StageDef.new())
 	add_child(stage)
@@ -33,9 +51,15 @@ func _ready() -> void:
 	car.freeze = true
 	car.damage.mode = Settings.read("game", "damage", Damage.Mode.FULL)
 	add_child(car)
+	car.gearbox.set_mode(clampi(Settings.read("game", "gearbox", 0), 0, 2) as Gearbox.Mode)
 	car.place(stage.start_pose())
 	camera = CarCamera.new(car)
 	add_child(camera)
+	_menu_camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_menu_camera.fov = 42.0
+	_menu_camera.h_offset = -1.25  # Leaves room for the menu on the left.
+	_menu_camera.far = 6000.0
+	add_child(_menu_camera)
 	camera.make_current()
 	camera.set_view(CarCamera.View.COCKPIT)
 	camera.snap()
@@ -57,10 +81,20 @@ func _ready() -> void:
 	await _go_to_start()
 	is_loaded = true
 	if autostart:
+		car.held = false
 		run.begin_rolling(stage.path.start_distance())
 	else:
-		run.begin()
+		_open_main_menu()
 	loaded.emit()
+
+
+func apply_window() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var full: bool = Settings.read("game", "fullscreen", false)
+	var now := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+	if full != now:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if full else DisplayServer.WINDOW_MODE_WINDOWED)
 
 
 func _go_to_start() -> void:
@@ -76,12 +110,79 @@ func _go_to_start() -> void:
 	camera.snap()
 
 
+# --- Moving between menus and driving ---------------------------------------
+
+func _open_main_menu() -> void:
+	run.phase = StageRun.Phase.IDLE
+	_hud.visible = false
+	_menu_camera.make_current()
+	menu.open(Menu.Page.MAIN)
+
+
+func show_main_menu() -> void:
+	await _back_to_start()
+	_open_main_menu()
+
+
 func restart_stage() -> void:
+	await _back_to_start()
+	start_stage()
+
+
+func _back_to_start() -> void:
+	get_tree().paused = false
 	is_loaded = false
 	run.phase = StageRun.Phase.IDLE
+	menu.open(Menu.Page.LOADING)
 	await _go_to_start()
 	is_loaded = true
+
+
+func start_stage() -> void:
+	menu.close()
+	_hud.visible = true
+	camera.make_current()
+	camera.snap()
 	run.begin()
+
+
+func pause() -> void:
+	if not is_loaded or menu.visible or run.phase == StageRun.Phase.FINISHED:
+		return
+	get_tree().paused = true
+	_hud.visible = false
+	menu.open(Menu.Page.PAUSE)
+
+
+func resume() -> void:
+	menu.close()
+	_hud.visible = true
+	get_tree().paused = false
+
+
+func _notification(what: int) -> void:
+	# Switching to another window should not wreck a run.
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and is_loaded and not autostart \
+			and run.phase != StageRun.Phase.IDLE:
+		pause()
+
+
+func _on_finished() -> void:
+	driver.set_active(false)
+	await get_tree().create_timer(RESULTS_WAIT, false).timeout
+	if run.phase == StageRun.Phase.FINISHED and not autostart:
+		_hud.visible = false
+		menu.open(Menu.Page.RESULTS)
+
+
+## Drifts slowly past the front of the parked car.
+func _move_menu_camera(dt: float) -> void:
+	_menu_time += dt
+	var turn := deg_to_rad(28.0 + 16.0 * sin(_menu_time * 0.13))
+	var at := car.get_global_transform_interpolated()
+	var focus := at * Vector3(-0.9, 0.75, -0.6)
+	_menu_camera.global_position = at * Vector3(sin(turn) * -6.0, 1.45 + 0.25 * sin(_menu_time * 0.09), -cos(turn) * 6.0)
+	_menu_camera.look_at(focus)
 
 
 func _process(dt: float) -> void:
@@ -91,7 +192,9 @@ func _process(dt: float) -> void:
 	if run.phase != StageRun.Phase.IDLE:
 		codriver.advance(stage.progress, car.linear_velocity.length(), dt)
 	car.model.dash.stage_distance = stage.stage_distance()
-	sound.set_inside(camera.view == CarCamera.View.COCKPIT)
+	if _menu_camera.current:
+		_move_menu_camera(dt)
+	sound.set_inside(camera.current and camera.view == CarCamera.View.COCKPIT)
 	_hud.set_compact(camera.view == CarCamera.View.COCKPIT)
 	_reset_wait -= dt
 	_offer_reset(dt)
@@ -102,10 +205,6 @@ func _process(dt: float) -> void:
 func set_quality(level: Quality.Level) -> void:
 	quality = level
 	Quality.apply(level, get_viewport(), _sky, stage.terrain, stage.forest)
-
-
-func _on_finished() -> void:
-	driver.set_active(false)
 
 
 ## The driver asks to be put back on the road, which costs time.
@@ -132,8 +231,10 @@ func _offer_reset(dt: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if menu.visible:
+		return
 	if event.is_action_pressed("pause"):
-		get_tree().quit()
+		pause()
 	elif event.is_action_pressed("quality"):
 		set_quality((quality + 1) % Quality.Level.size() as Quality.Level)
 		Quality.save(quality)
