@@ -9,6 +9,7 @@ const RESET_WAIT := 1.0  ## Seconds between resets.
 ## Set before adding to the tree to start driving at once, for tests.
 var autostart := false
 
+var stage_def := StageDef.new()  ## Tests may set another one first.
 var stage: Stage
 var car: Car
 var camera: CarCamera
@@ -46,7 +47,7 @@ func _ready() -> void:
 	menu.quit_pressed.connect(get_tree().quit)
 	add_child(_sky)
 	add_child(_sharpen)
-	stage = Stage.new(StageDef.new())
+	stage = Stage.new(stage_def)
 	add_child(stage)
 	set_quality(quality)
 	get_window().size_changed.connect(_fit_window)

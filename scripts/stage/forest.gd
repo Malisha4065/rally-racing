@@ -222,7 +222,7 @@ func _plan_tile(tile: Tile, key: Vector2i) -> void:
 		var grove := _groves.get_noise_2d(x, z)
 		var ground := path.ground(x, z)
 		var side := ground.y
-		if side < keep_out:
+		if side < keep_out or path.def.biome != StageDef.Biome.FOREST:
 			continue
 		var density := smoothstep(-0.42, -0.16, grove) * 0.86 + 0.04
 		density *= lerpf(0.45, 1.0, smoothstep(keep_out, keep_out + 6.0, side))
@@ -497,7 +497,7 @@ func _plan_plants(plants: Plants, key: Vector2i) -> void:
 		var side := path.locate(x, z).x
 		var light := 1.0 - smoothstep(6.0, 13.0, side)
 		var clump := _groves.get_noise_2d(x * 9.0, z * 9.0)
-		if side < path.def.half_width + 0.45:
+		if side < path.def.half_width + 0.45 or path.def.biome != StageDef.Biome.FOREST:
 			continue
 		var mesh := ""
 		var size := rng.randf_range(0.7, 1.3)

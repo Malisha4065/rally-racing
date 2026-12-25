@@ -1,6 +1,6 @@
 extends Node3D
 ## The autopilot drives part of the stage and must reach the end cleanly.
-## Run: godot --headless --fixed-fps 120 --path . res://tests/drive_test.tscn -- <from m> <to m>
+## Run: godot --headless --fixed-fps 120 --path . res://tests/drive_test.tscn -- <from m> <to m> [stage id]
 
 var _failures := 0
 var _stage: Stage
@@ -11,7 +11,7 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	var from := float(args[0])
 	var to := float(args[1])
-	_stage = Stage.new(StageDef.new())
+	_stage = Stage.new(StageDef.find(args[2] if args.size() > 2 else ""))
 	add_child(_stage)
 	from += _stage.path.start_distance()
 	to += _stage.path.start_distance()
@@ -46,6 +46,9 @@ func _ready() -> void:
 	var lowest_up := 1.0
 	var deepest := 0.0
 	var limit := (to - from) / 8.0
+	var trouble := PackedStringArray()
+	var was_off := false
+	var knocks := 0.0
 	while pilot.distance < to and time < limit and stuck < 6.0:
 		# The simulation runs faster than real time, so let streaming keep up.
 		_stage.stream(car.global_position)
@@ -58,6 +61,11 @@ func _ready() -> void:
 		var place := _stage.path.locate(car.global_position.x, car.global_position.z)
 		widest = maxf(widest, place.x)
 		off_road += 1.0 / 120.0 if place.x > _stage.def.half_width + 0.5 else 0.0
+		var is_off := place.x > _stage.def.half_width + 0.5
+		if (is_off and not was_off) or car.damage.total() > knocks + 0.02:
+			trouble.append("%.0f m at %.0f km/h" % [pilot.distance - _stage.path.start_distance(), car.forward_speed() * 3.6])
+		was_off = is_off
+		knocks = car.damage.total()
 		airborne += 1.0 / 120.0 if car.wheels.all(func(w: Car.Wheel) -> bool: return not w.grounded) else 0.0
 		stuck = stuck + 1.0 / 120.0 if car.linear_velocity.length() < 1.0 else 0.0
 		top = maxf(top, car.forward_speed())
@@ -67,6 +75,8 @@ func _ready() -> void:
 	print("%.1f to %.1f km in %.0f s, average %.0f km/h, top %.0f km/h, airborne %.1f s" % [
 		(from - _stage.path.start_distance()) / 1000.0, (pilot.distance - _stage.path.start_distance()) / 1000.0,
 		time, (pilot.distance - from) / time * 3.6, top * 3.6, airborne])
+	if not trouble.is_empty():
+		print("  left the road or hit something: ", ", ".join(trouble.slice(0, 8)))
 	_check("reaches the end", pilot.distance >= to)
 	_check("stays near the road (%.1f m at worst)" % widest, widest < 9.0)
 	_check("little time off the road (%.1f s)" % off_road, off_road < time * 0.06)

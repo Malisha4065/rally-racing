@@ -10,6 +10,7 @@ jobs_list=(
 	"stage-2:res://tests/stage_test.tscn -- 2"
 	"stage-3:res://tests/stage_test.tscn -- 3"
 	"stage-99:res://tests/stage_test.tscn -- 99"
+	"stage-desert:res://tests/stage_test.tscn -- sunfall_basin"
 	"model:--fixed-fps 120 res://tests/model_test.tscn"
 	"codriver-a:res://tests/codriver_test.tscn -- 4065 1"
 	"codriver-b:res://tests/codriver_test.tscn -- 2 3 99"
@@ -23,6 +24,12 @@ jobs_list=(
 	"drive-b:--fixed-fps 120 res://tests/drive_test.tscn -- 2500 5050"
 	"drive-c:--fixed-fps 120 res://tests/drive_test.tscn -- 5000 7550"
 	"drive-d:--fixed-fps 120 res://tests/drive_test.tscn -- 7500 9990"
+	"desert-a:--fixed-fps 120 res://tests/drive_test.tscn -- 0 2000 sunfall_basin"
+	"desert-b:--fixed-fps 120 res://tests/drive_test.tscn -- 2000 4000 sunfall_basin"
+	"desert-c:--fixed-fps 120 res://tests/drive_test.tscn -- 4000 6000 sunfall_basin"
+	"desert-d:--fixed-fps 120 res://tests/drive_test.tscn -- 6000 8000 sunfall_basin"
+	"desert-e:--fixed-fps 120 res://tests/drive_test.tscn -- 8000 10000 sunfall_basin"
+	"desert-f:--fixed-fps 120 res://tests/drive_test.tscn -- 10000 11950 sunfall_basin"
 )
 run_one() {
 	local name="${1%%:*}" args="${1#*:}" log pid status

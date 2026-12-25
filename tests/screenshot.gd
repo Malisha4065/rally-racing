@@ -1,12 +1,14 @@
 extends Node
 ## Lets the autopilot drive the real game, then saves pictures and frame times.
-## Run: godot --path . res://tests/screenshot.tscn -- <folder> <start m> [views] [preset 0-3] [codriver mode 0-3]
+## Run: godot --path . res://tests/screenshot.tscn -- <folder> <start m> [views] [preset 0-3] [codriver mode 0-3] [stage id]
 
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	var game: Node = load("res://scenes/main.tscn").instantiate()
 	game.autostart = true
+	if args.size() > 5:
+		game.stage_def = StageDef.find(args[5])
 	add_child(game)
 	var started := Time.get_ticks_msec()
 	if args.size() > 3:

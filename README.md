@@ -94,6 +94,7 @@ A steady lower rate keeps a laptop cooler, so it slows down less on a long stage
 
 ```
 flatpak run org.blender.Blender -b --factory-startup -P "$PWD/blender/make_forest.py"
+flatpak run org.blender.Blender -b --factory-startup -P "$PWD/blender/make_desert_textures.py"
 flatpak run org.blender.Blender -b --factory-startup -P "$PWD/blender/make_car_textures.py"
 flatpak run org.blender.Blender -b --factory-startup -P "$PWD/blender/make_skarn.py"
 flatpak run org.blender.Blender -b --factory-startup -P "$PWD/tools/make_sounds.py"

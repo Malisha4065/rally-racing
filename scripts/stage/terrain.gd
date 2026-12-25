@@ -158,6 +158,7 @@ func _compute(tile: Tile) -> void:
 	vertices.resize(row * row)
 	normals.resize(row * row)
 	colors.resize(row * row)
+	var sandy := not path.sand.is_empty()
 	for z in row:
 		for x in row:
 			# The outer ring folds down into a skirt that hides seams.
@@ -173,6 +174,9 @@ func _compute(tile: Tile) -> void:
 			vertices[i] = Vector3((cx - 1) * step, height, (cz - 1) * step)
 			normals[i] = Vector3(raw[c - 1] - raw[c + 1], step * 2.0, raw[c - row] - raw[c + row]).normalized()
 			colors[i] = Color(minf(sides[c] / 32.0, 1.0), 0.0, 0.0)
+			if sandy and sides[c] < 10.0:
+				var place := path.locate(tile.origin.x + (cx - 1) * step, tile.origin.y + (cz - 1) * step)
+				colors[i].b = path.sand_on_road(place.y * StagePath.SPACING)
 	if tile.size == LEAF:
 		tile.heights.resize((GRID + 1) * (GRID + 1))
 		for z in GRID + 1:

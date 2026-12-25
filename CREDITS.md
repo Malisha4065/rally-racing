@@ -19,6 +19,8 @@ this game by `blender/make_skarn.py`. Its name and sponsors are fictional.
 
 Trees, plants, rocks and logs (`models/forest.glb`, `textures/foliage.png`,
 `textures/impostors.png`) are made for this game by `blender/make_forest.py`.
+Sand and sandstone (`textures/sand_*`, `textures/sandstone_*`) are made by
+`blender/make_desert_textures.py`.
 
 The codriver's voice (`voice/`) is computer speech made by
 `tools/make_codriver_voice.py` with [Piper](https://github.com/rhasspy/piper)

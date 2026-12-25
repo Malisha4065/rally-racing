@@ -29,6 +29,10 @@ var curvatures := PackedFloat32Array()  ## 1 / radius, positive = right.
 var banks := PackedFloat32Array()
 var corners: Array[Bend] = []
 var crests := PackedFloat32Array()  ## Distance along the road of each crest.
+var washes := PackedFloat32Array()  ## The same for dry riverbeds.
+var sand := PackedFloat32Array()  ## 0 = none on the road, 1 = covered.
+var canyon := PackedFloat32Array()  ## 1 where rock walls close in.
+var dunes := PackedFloat32Array()  ## 1 where dunes reach the road.
 
 var attempts := 0  ## Pieces tried while laying out, for diagnostics.
 
@@ -37,6 +41,7 @@ var _near := {}  ## cell -> indices of road points in it and its neighbours
 var _hills := FastNoiseLite.new()
 var _detail := FastNoiseLite.new()
 var _rough := FastNoiseLite.new()
+var _relief: DesertRelief  ## Only on desert stages.
 
 
 func _init(stage: StageDef) -> void:
@@ -61,6 +66,8 @@ func _init(stage: StageDef) -> void:
 	if def.reversed:
 		_reverse()
 	_index_points()
+	if def.biome == StageDef.Biome.DESERT:
+		_relief = DesertRelief.new(def, _flat, canyon, dunes, _wash_lines())
 
 
 func road_length() -> float:
@@ -98,7 +105,7 @@ func _lay_out() -> void:
 			break
 		var before := _flat.size()
 		var corner := Bend.new()
-		var piece := _random_piece(rng, headings[-1], corner)
+		var piece := _random_piece(rng, headings[-1], corner, _zone_at(before * SPACING))
 		if _append_piece(piece, grid):
 			history.append(Vector2i(before, corners.size()))
 			failures = 0
@@ -127,10 +134,22 @@ func _filled(count: int, value: float) -> Array:
 	return result
 
 
-func _random_piece(rng: RandomNumberGenerator, heading: float, corner: Bend) -> PackedFloat32Array:
+## The stretch at a distance in driving order of the original direction, or null.
+func _zone_at(distance: float) -> StageZone:
+	var left := distance - RUN_OFF
+	for zone in def.zones:
+		if left < zone.length:
+			return zone
+		left -= zone.length
+	return def.zones[-1] if not def.zones.is_empty() else null
+
+
+func _random_piece(rng: RandomNumberGenerator, heading: float, corner: Bend, zone: StageZone) -> PackedFloat32Array:
 	var piece := PackedFloat32Array()
-	if rng.randf() < 0.36:
+	if rng.randf() < (zone.straights if zone else 0.36):
 		var straight := rng.randf_range(30.0, lerpf(260.0, 110.0, def.twistiness))
+		if zone:
+			straight = rng.randf_range(zone.straight.x, zone.straight.y)
 		var bend := rng.randf_range(-0.0018, 0.0018)
 		var count := int(straight / SPACING)
 		for i in count:
@@ -138,8 +157,10 @@ func _random_piece(rng: RandomNumberGenerator, heading: float, corner: Bend) -> 
 		return piece
 
 	# Fast grades are common on flowing stages, slow ones on technical stages.
-	var speed_bias := lerpf(0.75, 1.7, def.twistiness)
+	var speed_bias := 1.0 / zone.quickness if zone else lerpf(0.75, 1.7, def.twistiness)
 	var grade := 6 - clampi(int(pow(rng.randf(), 1.0 / speed_bias) * 7.0), 0, 6)
+	if zone:
+		grade = maxi(grade, zone.slowest)
 	if grade == 0 and rng.randf() < 0.45:
 		grade = 2
 	var angle: float
@@ -256,17 +277,85 @@ func _set_elevation() -> void:
 		var centre := int(at / SPACING)
 		if absf(curvatures[centre]) < 0.012:
 			var rise := rng.randf_range(0.7, 1.7)
-			var width := rng.randf_range(10.0, 17.0)
+			var width := rng.randf_range(10.0, 17.0) * (_zone_at(at).crest_width if not def.zones.is_empty() else 1.0)
 			var reach := int(width * 4.0 / SPACING)
 			for i in range(maxi(centre - reach, 0), mini(centre + reach, count)):
 				var x := (i - centre) * SPACING / width
 				heights[i] += rise * exp(-0.5 * x * x)
 			crests.append(at)
-		at += def.crest_spacing * rng.randf_range(0.5, 1.5)
+		var zone := _zone_at(at)
+		at += (zone.crest_spacing if zone else def.crest_spacing) * rng.randf_range(0.5, 1.5)
+	if not def.zones.is_empty():
+		_shape_zones(heights)
 
 	points.resize(count)
 	for i in count:
 		points[i] = Vector3(_flat[i].x, heights[i], _flat[i].y)
+
+
+## Marks canyons and dunes, and shapes the road through dunes and riverbeds.
+func _shape_zones(heights: PackedFloat32Array) -> void:
+	const FADE := 45
+	var count := heights.size()
+	canyon.resize(count)
+	dunes.resize(count)
+	for i in count:
+		var zone := _zone_at(i * SPACING)
+		canyon[i] = float(zone.kind == StageZone.Kind.CANYON)
+		dunes[i] = float(zone.kind == StageZone.Kind.DUNES)
+	canyon = _smoothed(canyon, FADE)
+	dunes = _smoothed(dunes, FADE)
+	sand = dunes.duplicate()
+	# The track rides up and down over the sand in long, uneven waves.
+	var phase := 0.0
+	for i in count:
+		phase += SPACING / (80.0 + 24.0 * _detail.get_noise_1d(i * 0.4))
+		heights[i] += dunes[i] * 1.05 * sin(phase * TAU)
+
+	var rng := RandomNumberGenerator.new()
+	rng.seed = def.seed_value + 9
+	var at := RUN_OFF + 330.0
+	while at < finish_distance_for(count) - 200.0:
+		var zone := _zone_at(at)
+		if zone.wash_spacing <= 0.0:
+			at += 50.0
+			continue
+		if not _is_plain(at):
+			at += 14.0
+			continue
+		var centre := int(at / SPACING)
+		var depth := rng.randf_range(1.2, 1.7)
+		for i in range(centre - 22, centre + 23):
+			var cut := wash_shape((i - centre) * SPACING)
+			heights[i] -= depth * cut
+			sand[i] = maxf(sand[i], cut)
+		washes.append(at)
+		at += zone.wash_spacing * rng.randf_range(0.75, 1.25)
+
+
+## Cross-section of a riverbed: 1 on its floor, 0 outside the banks.
+static func wash_shape(across: float) -> float:
+	return 1.0 - smoothstep(5.0, 38.0, absf(across))
+
+
+## True where the road is straight and has no crest, so a riverbed can cross.
+func _is_plain(distance: float) -> bool:
+	for i in range(int(distance / SPACING) - 14, int(distance / SPACING) + 15):
+		if absf(curvatures[i]) > 0.006:
+			return false
+	for crest in crests:
+		if absf(crest - distance) < 75.0:
+			return false
+	return true
+
+
+## Where each riverbed crosses: position and the direction it runs in.
+func _wash_lines() -> Array[Transform2D]:
+	var lines: Array[Transform2D] = []
+	for wash in washes:
+		var i := int(wash / SPACING)
+		lines.append(Transform2D(headings[i], _flat[i]))
+	return lines
 
 
 func finish_distance_for(count: int) -> float:
@@ -310,6 +399,12 @@ func _reverse() -> void:
 	crests.reverse()
 	for i in crests.size():
 		crests[i] = length - crests[i]
+	washes.reverse()
+	for i in washes.size():
+		washes[i] = length - washes[i]
+	sand.reverse()
+	canyon.reverse()
+	dunes.reverse()
 
 
 # --- Queries ----------------------------------------------------------------
@@ -398,8 +493,10 @@ func value_at_height(distance: float) -> float:
 func ground(x: float, z: float) -> Vector2:
 	var natural := natural_height(x, z)
 	var place := locate(x, z)
+	if _relief:
+		natural += _relief.cut(x, z)
 	if place.x > 31.0:
-		return Vector2(natural, place.x)
+		return Vector2(natural + _relief.height(x, z, FAR) if _relief else natural, place.x)
 	var road := _road_height(place)
 	# Between two legs of a hairpin, blend both so there is no cliff.
 	var other := _locate(Vector2(x, z), int(place.y))
@@ -410,7 +507,8 @@ func ground(x: float, z: float) -> Vector2:
 	var edge := def.half_width + 1.8
 	var wild := smoothstep(edge, 31.0, place.x)
 	var ditch := (place.x - edge - 0.6) / 0.8
-	return Vector2(lerpf(road, natural, wild) - 0.32 * exp(-ditch * ditch), place.x)
+	var height := lerpf(road, natural, wild) - 0.32 * exp(-ditch * ditch)
+	return Vector2(height + _relief.height(x, z, place.x) if _relief else height, place.x)
 
 
 ## Height of the drivable surface, including ruts and bumps.
@@ -423,5 +521,16 @@ func surface_height(distance: float, offset: float) -> float:
 
 
 func surface_at(position: Vector3) -> int:
-	return def.road_surface if locate(position.x, position.z).x < def.half_width + 0.35 \
-			else def.verge_surface
+	var place := locate(position.x, position.z)
+	if place.x > def.half_width + 0.35:
+		return def.verge_surface
+	return road_surface(place.y * SPACING)
+
+
+## What the track is made of at a distance along it.
+func road_surface(distance: float) -> int:
+	return Surface.Type.PACKED_SAND if sand_on_road(distance) > 0.5 else def.road_surface
+
+
+func sand_on_road(distance: float) -> float:
+	return value_at(sand, distance) if not sand.is_empty() else 0.0

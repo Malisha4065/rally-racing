@@ -118,6 +118,7 @@ func _compute(piece: Piece, index: int) -> void:
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
 	for r in range(1, rows + 1):
+		var sand := path.sand_on_road(clampf(start + (r - 1) * STEP, 0.0, path.road_length()))
 		for c in columns:
 			var i := r * columns + c
 			vertices.append(wide[i])
@@ -125,7 +126,7 @@ func _compute(piece: Piece, index: int) -> void:
 			var along := wide[i + columns] - wide[i - columns]
 			var normal := across.cross(along).normalized()
 			normals.append(normal if normal.y > 0.05 else Vector3.UP)
-			colors.append(Color(minf(absf(_offsets[c]) / 32.0, 1.0), 1.0, 0.0))
+			colors.append(Color(minf(absf(_offsets[c]) / 32.0, 1.0), 1.0, sand))
 	var indices := PackedInt32Array()
 	for r in rows - 1:
 		for c in columns - 1:
