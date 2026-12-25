@@ -6,17 +6,20 @@ enum Level { LOW, MEDIUM, HIGH, ULTRA }
 
 const NAMES := ["Low", "Medium", "High", "Ultra"]
 
-## scale: render resolution. near / mid / plants: metres where full trees,
+## Low and Medium suit a laptop with built-in graphics, High and Ultra need a
+## separate graphics card.
+## lines: height of the 3D picture before it is stretched to the window, 0 for
+## the window's own. Fixed, so full screen costs little more than a window. near / mid / plants: metres where full trees,
 ## simple trees and undergrowth end. roadside: the same for undergrowth beside
 ## the road. trees: metres where distant trees end.
 const PRESETS: Array[Dictionary] = [
-	{"scale": 0.5, "msaa": Viewport.MSAA_DISABLED, "ssao": false, "glow": false, "splits": 1,
+	{"lines": 450, "msaa": Viewport.MSAA_DISABLED, "ssao": false, "glow": false, "splits": 1,
 		"shadow_size": 1024, "shadow_reach": 28.0, "soft": 0, "near": 8.0, "mid": 40.0, "plants": 26.0, "trees": 650.0},
-	{"scale": 0.6, "msaa": Viewport.MSAA_DISABLED, "ssao": false, "glow": false, "splits": 2,
-		"shadow_size": 2048, "shadow_reach": 60.0, "soft": 0, "near": 10.0, "mid": 60.0, "plants": 34.0, "trees": 900.0},
-	{"scale": 1.0, "msaa": Viewport.MSAA_2X, "ssao": true, "glow": true, "splits": 4,
+	{"lines": 600, "msaa": Viewport.MSAA_DISABLED, "ssao": false, "glow": false, "splits": 2,
+		"shadow_size": 2048, "shadow_reach": 60.0, "soft": 0, "near": 10.0, "mid": 60.0, "plants": 34.0, "roadside": 110.0, "trees": 900.0},
+	{"lines": 0, "msaa": Viewport.MSAA_2X, "ssao": true, "glow": true, "splits": 4,
 		"shadow_size": 4096, "shadow_reach": 120.0, "soft": 2, "near": 26.0, "mid": 135.0, "plants": 58.0, "roadside": 160.0, "trees": 1300.0},
-	{"scale": 1.0, "msaa": Viewport.MSAA_4X, "ssao": true, "glow": true, "splits": 4,
+	{"lines": 0, "msaa": Viewport.MSAA_4X, "ssao": true, "glow": true, "splits": 4,
 		"shadow_size": 8192, "shadow_reach": 190.0, "soft": 3, "near": 42.0, "mid": 200.0, "plants": 78.0, "roadside": 240.0, "trees": 1600.0},
 ]
 
@@ -29,12 +32,22 @@ static func save(level: Level) -> void:
 	Settings.write("graphics", "quality", level)
 
 
+## Call again when the window changes size.
+static func fit_window(level: Level, view: Viewport) -> void:
+	view.scaling_3d_scale = render_scale(level, view.get_window().size.y)
+
+
+static func render_scale(level: Level, window_height: int) -> float:
+	var lines: int = PRESETS[level].lines
+	return 1.0 if lines == 0 else clampf(float(lines) / maxi(window_height, 1), 0.25, 1.0)
+
+
 static func apply(level: Level, view: Viewport, sky: DaySky, terrain: Terrain, forest: Forest) -> void:
 	var preset := PRESETS[level]
-	view.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if level == Level.MEDIUM \
-			else Viewport.SCALING_3D_MODE_BILINEAR
-	view.scaling_3d_scale = preset.scale
-	view.fsr_sharpness = 0.9
+	# FSR sharpening looks little better here and takes a quarter of the frame
+	# on built-in graphics. Drawing more real pixels is the better deal.
+	view.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+	fit_window(level, view)
 	view.msaa_3d = preset.msaa
 	view.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if level == Level.MEDIUM \
 			else Viewport.SCREEN_SPACE_AA_DISABLED

@@ -46,6 +46,7 @@ func _ready() -> void:
 	stage = Stage.new(StageDef.new())
 	add_child(stage)
 	set_quality(quality)
+	get_window().size_changed.connect(func() -> void: Quality.fit_window(quality, get_viewport()))
 	car = Car.new()
 	car.surface_lookup = stage.path.surface_at
 	car.freeze = true

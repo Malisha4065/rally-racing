@@ -37,6 +37,11 @@ func _ready() -> void:
 			and Settings.read("game", "gearbox", -1) == Gearbox.Mode.SEQUENTIAL)
 	_press("Graphics")
 	_check("graphics setting changes and is saved", Settings.read("graphics", "quality", -1) == _game.quality)
+	_check("Medium draws the same number of lines in a window and in full screen",
+			roundi(Quality.render_scale(Quality.Level.MEDIUM, 900) * 900) == 600
+			and roundi(Quality.render_scale(Quality.Level.MEDIUM, 1080) * 1080) == 600)
+	_check("never draws more than the window shows", Quality.render_scale(Quality.Level.MEDIUM, 480) == 1.0
+			and Quality.render_scale(Quality.Level.HIGH, 1080) == 1.0)
 	_press("Codriver")
 	_check("codriver setting changes and is saved", Settings.read("codriver", "mode", -1) == _game.codriver.mode)
 	var sliders := menu._box.find_children("*", "HSlider", true, false)
