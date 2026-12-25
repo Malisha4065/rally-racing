@@ -26,3 +26,6 @@ The codriver's voice (`voice/`) is computer speech made by
 [en_GB-cori-high](https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_GB/cori/high)
 by [Bryce Beattie](https://brycebeattie.com/files/tts/). It was trained on
 public domain [LibriVox](https://librivox.org) recordings read by Cori Samuel.
+
+All other sounds (`sound/`) are made from scratch for this game by
+`tools/make_sounds.py`. None of them are recordings.
