@@ -46,6 +46,11 @@ func is_shifting() -> bool:
 	return shift_timer > 0.0
 
 
+## The gear being shifted to, or the one engaged.
+func gear_wanted() -> int:
+	return _target_gear if is_shifting() else gear
+
+
 func request_gear(new_gear: int) -> void:
 	new_gear = clampi(new_gear, -1, spec.gears.size())
 	if new_gear == gear or is_shifting():

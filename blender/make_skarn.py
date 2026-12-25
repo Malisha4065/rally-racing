@@ -14,12 +14,14 @@ from mathutils.bvhtree import BVHTree
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from carkit import TAU, Part, bake_occlusion, evaluated_mesh, export, finish, material  # noqa: E402
+from carkit import TAU, Part, bake_occlusion, evaluated_mesh, export, finish, mark_edges, material  # noqa: E402
+from crew import codriver, driver, hand, sleeve  # noqa: E402
+from make_car_textures import LABELS  # noqa: E402
+from skarn_cockpit import DRIVER, cockpit, display, levers, steering_wheel  # noqa: E402
 
 ROOT = os.path.dirname(HERE)
 AXLE = 1.28
 HUB = 0.325
-DRIVER = -0.36  # X of the driver; the codriver sits opposite.
 
 # --- Body shell ---------------------------------------------------------------
 # Half cross-sections from nose to tail. Points run from the centre of the
@@ -342,180 +344,6 @@ def brake():
     return part.build()
 
 
-# --- Cockpit ------------------------------------------------------------------
-
-def cockpit(surface):
-    part = Part("Cockpit")
-    wide = [-.79 + 1.58 * k / 26 for k in range(27)]
-    profile = [(.87, .952), (.78, .962), (.66, .958), (.55, .946), (.49, .928), (.475, .905), (.50, .84), (.545, .74),
-               (.60, .66), (.64, .60), (.80, .56)]
-    rows = []
-    for y, z in profile:
-        # The dash dips towards the doors and swells over the instruments.
-        rows.append([(x, y - .05 * max(0, 1 - abs(x) * 1.2) * (y < .7),
-                      z - .028 * abs(x / .79) ** 3) for x in wide])
-    part.grid(rows, ["flock"] * (26 * 6) + ["carbon"] * (26 * 4))
-    # Hood over the driver's display.
-    for k, (mat, r) in enumerate((("flock", 1.0), ("dark", .93))):
-        rows = []
-        for y in (.62, .52, .42, .375):
-            rows.append([(DRIVER + math.cos(math.radians(a)) * .172 * r, y, .925 + max(math.sin(math.radians(a)), -.2) * .118 * r)
-                         for a in range(-14, 195, 13)])
-        part.grid(rows, mat)
-    part.box((DRIVER, .442, .933), (.272, .03, .153), "dark", .008, turn=(-14, 0, 0))
-    # Steering column.
-    part.tube([(DRIVER, .30, .738), (DRIVER, .70, .54)], .032, "dark", 14)
-    part.box((DRIVER, .385, .698), (.16, .11, .07), "carbon", .012, turn=(-28, 0, 0))
-
-    # Switch panel in the middle, angled to the driver.
-    centre = Matrix.Translation((-.02, .43, .74)) @ Matrix.Rotation(math.radians(-10), 4, "Z") @ Matrix.Rotation(math.radians(72), 4, "X")
-    part.box((0, 0, -.02), (.29, .25, .045), "carbon", .010, at=centre)
-    for row in range(3):
-        for k in range(5):
-            x, y = -.105 + k * .052, .082 - row * .058
-            part.box((x, y, .004), (.034, .034, .006), "dark", .003, at=centre)
-            if row == 0:
-                part.lathe([(0, .013), (.014, .012), (.016, .001)], ("red", "metal", "blue", "metal", "green")[k], 14,
-                           at=centre @ Matrix.Translation((x, y, .006)) @ Matrix.Rotation(-TAU / 4, 4, "Y"))
-            else:
-                part.tube([(x, y, .004), (x, y + .008 * (1 if (k + row) % 3 else -1), .030)], [.005, .0065], "metal", 8, at=centre)
-    for k in range(2):  # Rotary knobs
-        part.lathe([(0, .022), (.022, .019), (.024, .001)], "dark", 20,
-                   at=centre @ Matrix.Translation((-.07 + k * .14, -.095, .004)) @ Matrix.Rotation(-TAU / 4, 4, "Y"))
-    # Codriver's trip computer and a fire handle.
-    codriver = Matrix.Translation((-DRIVER, .47, .845)) @ Matrix.Rotation(math.radians(74), 4, "X")
-    part.box((0, 0, 0), (.21, .11, .03), "dark", .008, at=codriver)
-    part.box((0, .008, .017), (.17, .07, .002), "screen_dim", at=codriver)
-
-    # Tunnel, floor boards, bulkhead.
-    rows = []
-    for y in [.86 - 2.0 * k / 16 for k in range(17)]:
-        rows.append([(x, y, z) for x, z in ((-.17, .20), (-.145, .34), (-.09, .385), (0, .395), (.09, .385), (.145, .34), (.17, .20))])
-    part.grid(rows, "interior")
-    part.grid([[(x, .845 - .0 * z, z) for x in wide] for z in [.18 + .8 * k / 8 for k in range(9)]], "interior")
-    for side in (1, -1):
-        rows = [[(x * side, y, .212) for x in (.19, .33, .47, .61, .74)] for y in [.62 - 1.1 * k / 10 for k in range(11)]]
-        part.grid(rows, "carbon")
-        part.box((.36 * side, .70, .33), (.36, .02, .28), "metal", .004, turn=(-32, 0, 0))
-        # Door cards with a pull strap and net.
-        rows = []
-        for z in (.30, .42, .54, .66, .78, .86):
-            rows.append([((.792 - .02 * (z > .8)) * side, y, z) for y in [.58 - .95 * k / 12 for k in range(13)]])
-        part.grid(rows, "carbon")
-        part.tube([(.775 * side, .30, .74), (.745 * side, .22, .75), (.745 * side, .10, .75), (.775 * side, .02, .74)], .011, "red", 8)
-        part.box((.775 * side, .42, .77), (.03, .10, .03), "metal", .006)
-    for k, x in enumerate((-.47, -.37, -.25)):  # Pedals
-        part.tube([(x, .74, .42), (x, .64, .30)], .009, "metal", 8)
-        part.box((x, .632, .30), (.055 if k < 2 else .05, .012, .085 if k < 2 else .13), "metal", .004, turn=(-24, 0, 0))
-
-    # Roll cage.
-    bar = .021
-    hoop_y = -.66
-    def cage(points, r=bar):
-        part.tube(points, r, "cage", 12)
-    for s in (1, -1):
-        cage([(.74 * s, .66, .20), (.75 * s, .64, .60), (.735 * s, .60, .88), (.685 * s, .44, 1.02), (.60 * s, .12, 1.225),
-              (.555 * s, -.02, 1.285), (.55 * s, -.30, 1.315), (.55 * s, hoop_y, 1.315)])
-        cage([(.735 * s, hoop_y, .20), (.75 * s, hoop_y, .70), (.735 * s, hoop_y, .93), (.60 * s, hoop_y, 1.25), (.53 * s, hoop_y, 1.32),
-              (.40 * s, hoop_y, 1.345), (0, hoop_y, 1.35)])
-        cage([(.745 * s, .62, .36), (.745 * s, hoop_y, .66)], .018)
-        cage([(.745 * s, .62, .66), (.745 * s, hoop_y, .34)], .018)
-        cage([(.55 * s, hoop_y, 1.30), (.56 * s, -1.42, .82)], .018)
-        cage([(.53 * s, -.04, 1.29), (-.50 * s, hoop_y + .03, 1.325)], .017)
-        cage([(.70 * s, hoop_y, .28), (-.55 * s, hoop_y, 1.28)], .018)
-        for y, z, x in ((.12, 1.225, .60), (.44, 1.02, .685)):  # Gussets
-            part.box((x * s, y, z), (.05, .05, .05), "cage", .012)
-    cage([(-.555, -.02, 1.29), (-.28, .02, 1.325), (0, .03, 1.332), (.28, .02, 1.325), (.555, -.02, 1.29)])
-    cage([(-.745, .60, .82), (.745, .60, .82)], .018)
-    cage([(-.74, hoop_y, .74), (.74, hoop_y, .74)], .018)
-    # Padding near the crew's heads, sun strip, roof vent and mirror.
-    for s in (1, -1):
-        part.tube([(.555 * s, -.10, 1.30), (.55 * s, -.32, 1.312), (.55 * s, -.58, 1.312)], .034, "seat", 12)
-    part.box((0, -.10, 1.33), (.26, .20, .03), "dark", .01)
-    part.tube([(0, .06, 1.335), (0, .075, 1.27)], .008, "dark", 8)
-    part.box((0, .072, 1.245), (.22, .03, .062), "dark", .012, steps=3)
-    part.box((0, .056, 1.245), (.20, .004, .048), "chrome", .002)
-    # Fire extinguisher behind the crew.
-    part.lathe([(-.18, .001), (-.18, .05), (-.16, .062), (.14, .062), (.17, .04), (.18, .001)], "red", 20,
-               at=Matrix.Translation((0, -.86, .30)))
-    for s in (1, -1):
-        seat(part, .36 * s)
-    return part.build()
-
-
-def seat(part, x0):
-    """Bucket seat: a curved sheet with raised sides, given some thickness."""
-    line = [(.12, .36, .02, .0), (.06, .385, .07, .02), (-.10, .35, .13, .03), (-.26, .335, .15, .03), (-.36, .37, .15, .03),
-            (-.42, .50, .16, .02), (-.46, .66, .17, .01), (-.50, .82, .16, .01), (-.53, .95, .10, .02), (-.55, 1.04, .12, .02),
-            (-.57, 1.13, .16, .01), (-.585, 1.20, .12, .01), (-.59, 1.235, .02, 0)]
-    half = [.235, .25, .25, .245, .245, .25, .26, .265, .235, .17, .165, .155, .13]
-    front, back = [], []
-    for i, ((y, z, wing, _), w) in enumerate(zip(line, half)):
-        a = Vector((0, line[min(i + 1, 12)][0] - line[max(i - 1, 0)][0], line[min(i + 1, 12)][1] - line[max(i - 1, 0)][1])).normalized()
-        out = Vector((0, a.z, -a.y))  # Towards the sitter.
-        if out.z < 0 and i < 4:
-            out = -out
-        row, rear = [], []
-        for k in range(-6, 7):
-            u = k / 6
-            rise = wing * max(0, (abs(u) - .45) / .55) ** 1.7
-            p = Vector((x0 + w * math.sin(u * 1.35) / math.sin(1.35), y, z)) + out * rise
-            row.append(p)
-            rear.append(p - out * .022 + Vector((.022 * (u if abs(u) > .8 else 0), 0, 0)))
-        front.append(row)
-        back.append(rear)
-    part.grid(front, "seat")
-    part.grid(back, "carbon")
-    rim = lambda g: g[0] + [r[-1] for r in g[1:]] + g[-1][-2::-1] + [r[0] for r in g[-2::-1]]
-    part.grid([rim(front), rim(back)], "carbon")
-    for s in (1, -1):  # Harness
-        part.grid([[Vector((x0 + s * (.085 + q), y, z)) for q in (-.025, .025)]
-                   for y, z in ((-.56, 1.0), (-.515, .97), (-.475, .86), (-.42, .66), (-.33, .48), (-.27, .42))], "belt")
-        part.box((x0 + s * .20, -.22, .30), (.03, .34, .08), "metal", .004)
-
-
-def steering_wheel():
-    part = Part("SteeringWheel")
-    ring = [(math.cos(TAU * k / 40) * .165, math.sin(TAU * k / 40) * .165, 0) for k in range(40)]
-    part.tube(ring, .0155, "seat", 12, closed=True)
-    part.tube([(math.cos(math.radians(a)) * .165, math.sin(math.radians(a)) * .165, 0) for a in (84, 87, 90, 93, 96)], .0163, "red", 12)
-    for a in (0, 180, 270):
-        d = Vector((math.cos(math.radians(a)), math.sin(math.radians(a)), 0))
-        part.box(d * .10 + Vector((0, 0, -.012)), (.115, .034, .006), "metal", .002, turn=(0, 0, a))
-    part.box((0, 0, -.012), (.13, .092, .02), "carbon", .008, steps=3)
-    for k, (x, y, mat) in enumerate(((-.045, .024, "red"), (.045, .024, "green"), (-.045, -.022, "blue"), (.045, -.022, "metal"),
-                                     (-.016, -.026, "metal"), (.016, -.026, "red"))):
-        part.lathe([(0, .0085), (.007, .008), (.008, .001)], mat, 14,
-                   at=Matrix.Translation((x, y, -.003)) @ Matrix.Rotation(-TAU / 4, 4, "Y"))
-    part.box((.0, .012, -.001), (.05, .022, .002), "paint_white", .002)
-    part.tube([(0, 0, -.02), (0, 0, -.075)], .026, "metal", 18)
-    for s in (1, -1):  # Shift paddles
-        part.box((s * .115, .01, -.045), (.075, .06, .005), "carbon", .002)
-    tilt = math.radians(27)
-    return part.build((DRIVER, .245, .768), ((1, 0, 0), (0, math.sin(tilt), math.cos(tilt)), (0, -math.cos(tilt), math.sin(tilt))))
-
-
-def display():
-    part = Part("Display")
-    part.grid([[(-.125, -.0665, 0), (.125, -.0665, 0)], [(-.125, .0665, 0), (.125, .0665, 0)]], "screen", uv=True)
-    tilt = math.radians(14)
-    return part.build((DRIVER, .4235, .937), ((1, 0, 0), (0, math.sin(tilt), math.cos(tilt)), (0, -math.cos(tilt), math.sin(tilt))),
-                      fix_normals=False)
-
-
-def levers():
-    shifter = Part("Shifter")
-    shifter.tube([(0, 0, 0), (-.01, .01, .16), (-.03, .01, .36)], .009, "metal", 10)
-    shifter.lathe([(-.03, .001), (-.03, .017), (-.02, .022), (.02, .021), (.03, .016), (.032, .001)], "red", 18,
-                  at=Matrix.Translation((-.03, .01, .385)) @ Matrix.Rotation(-TAU / 4, 4, "Y"))
-    shifter.box((0, 0, 0), (.07, .14, .07), "dark", .012)
-    brake_lever = Part("Handbrake")
-    brake_lever.tube([(0, 0, 0), (0, .02, .20), (0, 0, .25)], .011, "metal", 10)
-    brake_lever.tube([(0, .0, .22), (0, -.012, .37)], .018, "seat", 14)
-    brake_lever.box((0, .03, 0), (.05, .16, .06), "metal", .01)
-    return [shifter.build((-.075, .20, .40)), brake_lever.build((.055, .17, .40))]
-
-
 def wipers(surface_glass):
     made = []
     for name, x, length in (("WiperLeft", -.50, .50), ("WiperRight", .02, .46)):
@@ -690,15 +518,21 @@ def main():
     details = Part("Details")
     exterior(details, surface)
     details = details.build()
-    moving = [steering_wheel(), display()] + levers() + wipers(pane)
+    moving = steering_wheel() + [display()] + levers() + wipers(pane)
     inside = cockpit(surface)
     fixed = [body, details, inside]
     for obj in (body, details):
         map_paint(obj)
+    crew = driver(DRIVER) + [codriver(-DRIVER, lambda part, at, w, h: part.decal(at, w, h, LABELS["notes"]))]
     bake_occlusion(fixed + moving, fixed)
+    bake_occlusion(crew, fixed + crew, rays=20)
+    limbs = [hand("HandLeft", False), hand("HandRight", True), sleeve("UpperArm", .31, .058, .046, .0), sleeve("ForeArm", .275, .045, .031, 2.0)]
+    for limb in limbs:
+        bake_occlusion([limb], [limb], rays=20, reach=.05, ground=False)
     corner = [wheel(), brake()]
     bake_occlusion(corner, corner, reach=.12)
-    export(os.path.join(ROOT, "assets", "models", "skarn.glb"), fixed + [glass] + moving + corner)
+    mark_edges(glass)
+    export(os.path.join(ROOT, "assets", "models", "skarn.glb"), fixed + [glass] + moving + crew + limbs + corner)
     print("DONE")
 
 

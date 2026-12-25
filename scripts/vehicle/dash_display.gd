@@ -1,17 +1,22 @@
 class_name DashDisplay
 extends Control
-## The digital display behind the steering wheel.
+## The digital display behind the steering wheel, with the codriver's trip
+## computer drawn below it on the same picture.
 
-const SIZE := Vector2i(640, 340)
+const SIZE := Vector2i(640, 624)
+const DASH_HEIGHT := 340.0
 const AMBER := Color(1.0, 0.62, 0.1)
 const COOL := Color(0.45, 0.85, 0.95)
 const DIM := Color(0.42, 0.47, 0.50)
+const GREEN := Color(0.30, 0.92, 0.72)
 
 var car: Car
 var stage_distance := 0.0
 var _font: Font = ThemeDB.fallback_font
 var _oil := 88.0
 var _shown_speed := 0.0
+var _trip := 0.0  ## Metres driven.
+var _top := 0.0
 
 
 func _init() -> void:
@@ -22,6 +27,8 @@ func _process(dt: float) -> void:
 	_oil = lerpf(_oil, 92.0 + car.drivetrain.rpm() * 0.0028, dt * 0.05)
 	_shown_speed = lerpf(_shown_speed, absf(car.wheels[2].spin + car.wheels[3].spin) * 0.5 * car.spec.wheel_radius * 3.6,
 			1.0 - exp(-dt * 12.0))
+	_trip += absf(car.forward_speed()) * dt
+	_top = maxf(_top, car.forward_speed() * 3.6)
 	queue_redraw()
 
 
@@ -63,6 +70,18 @@ func _draw() -> void:
 	_text("OIL %d C" % roundi(_oil), Vector2(100, 320), 26, COOL if _oil < 118 else Color.RED, true)
 	_text("BOOST %.1f" % (car.drivetrain.boost * 1.5), Vector2(320, 320), 26, COOL, true)
 	_text("ENGINE ON" if running else "STALLED", Vector2(532, 320), 26, COOL if running else Color.RED, true)
+	_draw_trip()
+
+
+func _draw_trip() -> void:
+	draw_rect(Rect2(0, DASH_HEIGHT, 640, 284), Color(0.004, 0.030, 0.028))
+	_text("STAGE km", Vector2(170, 388), 32, DIM, true)
+	_text("TRIP km", Vector2(470, 388), 32, DIM, true)
+	_text("%05.2f" % (maxf(stage_distance, 0.0) / 1000.0), Vector2(170, 500), 92, GREEN, true)
+	_text("%05.2f" % fmod(_trip / 1000.0, 100.0), Vector2(470, 500), 92, GREEN, true)
+	draw_line(Vector2(24, 542), Vector2(616, 542), Color(0.08, 0.22, 0.19), 2.0)
+	_text("TOP %d km/h" % roundi(_top), Vector2(180, 594), 36, GREEN, true)
+	_text("CAR 40", Vector2(500, 594), 36, GREEN, true)
 
 
 func _text(words: String, at: Vector2, font_size: int, color: Color, centred := false) -> void:

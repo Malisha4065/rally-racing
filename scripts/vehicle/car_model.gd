@@ -6,44 +6,68 @@ const WHEEL_TURN := deg_to_rad(230.0)  ## Steering wheel angle at full lock.
 const WIPE_ANGLE := deg_to_rad(96.0)
 const WIPE_TIME := 1.15
 
-## Plain materials: colour, roughness, metallic, weave.
+## Materials: colour, roughness, metallic, kind (0 hard, 1 carbon, 2 suede,
+## 3 leather or moulded plastic, 4 cloth), pattern tiles per metre, depth, wear.
 const LOOKS := {
-	"interior": [Color(0.56, 0.57, 0.58), 0.55, 0.0, 0],
-	"trim": [Color(0.025, 0.026, 0.028), 0.45, 0.0, 0],
-	"dark": [Color(0.022, 0.022, 0.024), 0.6, 0.0, 0],
-	"flock": [Color(0.075, 0.075, 0.080), 0.95, 0.0, 2],
-	"seat": [Color(0.075, 0.077, 0.088), 0.95, 0.0, 2],
-	"carbon": [Color(0.075, 0.078, 0.082), 0.34, 0.0, 1],
-	"rubber": [Color(0.030, 0.029, 0.028), 0.92, 0.0, 0],
-	"metal": [Color(0.62, 0.63, 0.65), 0.34, 0.9, 0],
-	"chrome": [Color(0.42, 0.46, 0.45), 0.05, 1.0, 0],
-	"cage": [Color(0.70, 0.71, 0.70), 0.38, 0.0, 0],
-	"rim": [Color(0.78, 0.78, 0.75), 0.35, 0.15, 0],
-	"red": [Color(0.62, 0.025, 0.02), 0.45, 0.0, 0],
-	"green": [Color(0.03, 0.42, 0.10), 0.45, 0.0, 0],
-	"blue": [Color(0.03, 0.13, 0.55), 0.45, 0.0, 0],
-	"belt": [Color(0.60, 0.10, 0.02), 0.85, 0.0, 2],
-	"paint_white": [Color(0.8, 0.8, 0.8), 0.4, 0.0, 0],
-	"lamp": [Color(0.02, 0.022, 0.025), 0.08, 0.0, 0],
-	"screen_dim": [Color(0.01, 0.02, 0.025), 0.15, 0.0, 0],
-	"headlight": [Color(0.75, 0.78, 0.82), 0.1, 0.4, 0],
-	"daylight": [Color(0.9, 0.92, 0.95), 0.2, 0.0, 0],
-	"taillight": [Color(0.35, 0.01, 0.01), 0.2, 0.0, 0],
-	"brakelight": [Color(0.30, 0.01, 0.01), 0.2, 0.0, 0],
+	"interior": [Color(0.600, 0.610, 0.620), 0.55, 0.0, 0, 9.0, 0.25, 0.6],
+	"trim": [Color(0.150, 0.152, 0.158), 0.50, 0.0, 3, 22.0, 0.25, 0.3],
+	"dark": [Color(0.090, 0.090, 0.094), 0.65, 0.0, 0, 9.0, 0.0, 0.0],
+	"plastic": [Color(0.185, 0.187, 0.192), 0.58, 0.0, 3, 24.0, 0.45, 0.4],
+	"flock": [Color(0.215, 0.215, 0.222), 0.97, 0.0, 2, 14.0, 0.40, 0.0],
+	"suede": [Color(0.185, 0.185, 0.192), 0.95, 0.0, 2, 17.0, 0.50, 0.0],
+	"seat": [Color(0.200, 0.205, 0.225), 0.95, 0.0, 4, 16.0, 0.80, 0.0],
+	"seat_edge": [Color(0.150, 0.150, 0.155), 0.60, 0.0, 3, 12.0, 0.50, 0.0],
+	"stitch": [Color(0.860, 0.420, 0.140), 0.85, 0.0, 0, 9.0, 0.0, 0.0],
+	"padding": [Color(0.165, 0.165, 0.170), 0.90, 0.0, 3, 9.0, 0.60, 0.0],
+	"foam": [Color(0.250, 0.252, 0.262), 0.95, 0.0, 3, 18.0, 0.70, 0.0],
+	"carbon": [Color(0.170, 0.173, 0.180), 0.30, 0.0, 1, 12.0, 0.0, 0.5],
+	"rubber": [Color(0.165, 0.162, 0.158), 0.90, 0.0, 0, 7.0, 0.35, 0.0],
+	"metal": [Color(0.740, 0.745, 0.760), 0.38, 0.95, 0, 9.0, 0.10, 0.9],
+	"anodised": [Color(0.340, 0.345, 0.360), 0.40, 0.75, 0, 9.0, 0.06, 0.8],
+	"chrome": [Color(0.42, 0.46, 0.45), 0.05, 1.0, 0, 9.0, 0.0, 0.0],
+	"cage": [Color(0.740, 0.750, 0.745), 0.42, 0.0, 0, 12.0, 0.12, 0.7],
+	"weld": [Color(0.46, 0.47, 0.48), 0.50, 0.3, 0, 40.0, 0.80, 0.0],
+	"rim": [Color(0.74, 0.74, 0.71), 0.38, 0.15, 0, 9.0, 0.08, 0.8],
+	"red": [Color(0.55, 0.022, 0.018), 0.45, 0.0, 0, 9.0, 0.06, 0.6],
+	"green": [Color(0.03, 0.36, 0.09), 0.45, 0.0, 0, 9.0, 0.0, 0.3],
+	"blue": [Color(0.03, 0.12, 0.50), 0.45, 0.0, 0, 9.0, 0.0, 0.3],
+	"yellow": [Color(0.75, 0.46, 0.02), 0.45, 0.0, 0, 9.0, 0.0, 0.3],
+	"belt": [Color(0.700, 0.170, 0.080), 0.80, 0.0, 4, 13.0, 0.90, 0.0],
+	"paint_white": [Color(0.75, 0.75, 0.74), 0.4, 0.0, 0, 9.0, 0.0, 0.3],
+	"labels": [Color.WHITE, 0.55, 0.0, 0, 9.0, 0.0, 0.5],
+	"suit": [Color(0.100, 0.145, 0.270), 0.92, 0.0, 4, 22.0, 0.60, 0.0],
+	"suit_accent": [Color(0.840, 0.380, 0.090), 0.92, 0.0, 4, 22.0, 0.60, 0.0],
+	"glove": [Color(0.740, 0.740, 0.720), 0.90, 0.0, 4, 26.0, 0.70, 0.0],
+	"glove_dark": [Color(0.180, 0.180, 0.190), 0.78, 0.0, 3, 16.0, 0.70, 0.0],
+	"glove_accent": [Color(0.840, 0.380, 0.090), 0.80, 0.0, 3, 16.0, 0.50, 0.0],
+	"helmet": [Color(0.860, 0.865, 0.860), 0.18, 0.0, 0, 9.0, 0.0, 0.3],
+	"helmet_dark": [Color(0.100, 0.145, 0.270), 0.18, 0.0, 0, 9.0, 0.0, 0.3],
+	"visor": [Color(0.060, 0.065, 0.070), 0.05, 0.3, 0, 9.0, 0.0, 0.0],
+	"lamp": [Color(0.02, 0.022, 0.025), 0.08, 0.0, 0, 9.0, 0.0, 0.0],
+	"headlight": [Color(0.75, 0.78, 0.82), 0.1, 0.4, 0, 9.0, 0.0, 0.0],
+	"daylight": [Color(0.9, 0.92, 0.95), 0.2, 0.0, 0, 9.0, 0.0, 0.0],
+	"taillight": [Color(0.35, 0.01, 0.01), 0.2, 0.0, 0, 9.0, 0.0, 0.0],
+	"brakelight": [Color(0.30, 0.01, 0.01), 0.2, 0.0, 0, 9.0, 0.0, 0.0],
+}
+## Second and third colour of striped cloth.
+const STRIPES := {
+	"suit": [Color(0.80, 0.81, 0.80), Color(0.84, 0.38, 0.09)],
+	"glove": [Color(0.18, 0.18, 0.19), Color(0.84, 0.38, 0.09)],
 }
 const GLOWS := {
 	"headlight": [Color(1.0, 0.96, 0.88), 1.6],
 	"daylight": [Color(0.9, 0.95, 1.0), 4.0],
 	"taillight": [Color(1.0, 0.03, 0.02), 1.4],
 	"brakelight": [Color(1.0, 0.04, 0.02), 0.0],
-	"screen_dim": [Color(0.05, 0.35, 0.40), 0.12],
 }
 
 var car: Car
 var dash := DashDisplay.new()
+var crew: CrewPose
 var wiping := false
 var dirt := 0.0  ## 0 = just washed, 1 = end of a long stage.
 
+var _shown_dirt := 0.0
 var _parts := {}  ## Name -> node
 var _rest := {}  ## Name -> starting basis
 var _materials := {}
@@ -75,14 +99,22 @@ func _init(target: Car) -> void:
 	for part: String in _parts:
 		if part not in ["Body", "Details", "Wheel"]:
 			_parts[part].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_parts.Details.set_instance_shader_parameter("outside", 1.0)
+	for part: String in ["Wheel", "Brake"]:
+		_parts[part].set_instance_shader_parameter("outside", 2.0)
 	for part: String in ["Body", "Details", "Glass", "Cockpit"]:
 		_parts[part].set_instance_shader_parameter("can_dent", 1.0)
+	_add_shade(Vector3(0.0, 0.93, -0.66), Vector3(1.50, 0.03, 0.36))  # Dashboard
+	_add_shade(Vector3(0.0, 0.70, -0.52), Vector3(1.50, 0.42, 0.03))
+	for side: float in [-0.36, 0.36]:  # Seat backs
+		_add_shade(Vector3(side, 0.78, 0.54), Vector3(0.46, 0.80, 0.03))
 	car.damage.changed.connect(_show_damage)
 	for i in 4:
 		_add_wheel(car.wheels[i], i % 2 == 0)
 	_parts.Wheel.free()
 	_parts.Brake.free()
 
+	crew = CrewPose.new(car, _parts)
 	dash.car = car
 	_screen.size = DashDisplay.SIZE
 	_screen.render_target_update_mode = SubViewport.UPDATE_DISABLED
@@ -91,19 +123,45 @@ func _init(target: Car) -> void:
 	add_child(_screen)
 
 
+## The detailed cabin casts no shadow, so plain boxes stand in for its big shapes.
+func _add_shade(at: Vector3, size: Vector3) -> void:
+	var shade := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = size
+	shade.mesh = box
+	shade.position = at
+	shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	add_child(shade)
+
+
 func _ready() -> void:
-	_materials.screen.set_shader_parameter("picture", _screen.get_texture())
+	for look: String in ["screen", "trip"]:
+		_materials[look].set_shader_parameter("picture", _screen.get_texture())
 
 
 func _make_materials() -> void:
 	var part_shader: Shader = load("res://shaders/car_part.gdshader")
+	var detail: Texture2D = load("res://assets/textures/car_detail.png")
+	var mud: Texture2D = load("res://assets/textures/gravel_loose_albedo.webp")
 	for look: String in LOOKS:
 		var material := ShaderMaterial.new()
 		material.shader = part_shader
 		material.set_shader_parameter("color", LOOKS[look][0])
 		material.set_shader_parameter("roughness", LOOKS[look][1])
 		material.set_shader_parameter("metallic", LOOKS[look][2])
-		material.set_shader_parameter("weave", LOOKS[look][3])
+		material.set_shader_parameter("kind", LOOKS[look][3])
+		material.set_shader_parameter("scale", LOOKS[look][4])
+		material.set_shader_parameter("grain", LOOKS[look][5])
+		material.set_shader_parameter("wear", LOOKS[look][6])
+		material.set_shader_parameter("detail_tex", detail)
+		material.set_shader_parameter("mud_tex", mud)
+		if look == "labels":
+			material.set_shader_parameter("pictured", true)
+			material.set_shader_parameter("picture", load("res://assets/textures/car_labels.webp"))
+		if STRIPES.has(look):
+			material.set_shader_parameter("striped", true)
+			material.set_shader_parameter("second_color", STRIPES[look][0])
+			material.set_shader_parameter("third_color", STRIPES[look][1])
 		if GLOWS.has(look):
 			material.set_shader_parameter("glow", GLOWS[look][0])
 			material.set_shader_parameter("glow_strength", GLOWS[look][1])
@@ -111,14 +169,23 @@ func _make_materials() -> void:
 	var paint := ShaderMaterial.new()
 	paint.shader = load("res://shaders/car_paint.gdshader")
 	paint.set_shader_parameter("livery", load("res://assets/textures/%s_livery.webp" % car.spec.model))
-	paint.set_shader_parameter("mud_tex", load("res://assets/textures/gravel_loose_albedo.webp"))
+	paint.set_shader_parameter("mud_tex", mud)
+	paint.set_shader_parameter("detail_tex", detail)
 	_materials.paint = paint
 	var glass := ShaderMaterial.new()
 	glass.shader = load("res://shaders/car_glass.gdshader")
+	glass.set_shader_parameter("detail_tex", detail)
 	_materials.glass = glass
-	var screen := ShaderMaterial.new()
-	screen.shader = load("res://shaders/car_screen.gdshader")
-	_materials.screen = screen
+	var mirror := ShaderMaterial.new()
+	mirror.shader = load("res://shaders/car_mirror.gdshader")
+	mirror.set_shader_parameter("detail_tex", detail)
+	_materials.mirror = mirror
+	var split := DashDisplay.DASH_HEIGHT / DashDisplay.SIZE.y
+	for look: String in ["screen", "trip"]:
+		var screen := ShaderMaterial.new()
+		screen.shader = load("res://shaders/car_screen.gdshader")
+		screen.set_shader_parameter("rows", Vector2(0.0, split) if look == "screen" else Vector2(split, 1.0 - split))
+		_materials[look] = screen
 
 
 func _add_wheel(wheel: Car.Wheel, is_left: bool) -> void:
@@ -137,6 +204,8 @@ func _add_wheel(wheel: Car.Wheel, is_left: bool) -> void:
 func set_inside(inside: bool) -> void:
 	_screen.render_target_update_mode = SubViewport.UPDATE_ALWAYS if inside else SubViewport.UPDATE_DISABLED
 	dash.set_process(inside)
+	# The driver does not see their own helmet.
+	_parts.DriverHead.visible = not inside
 
 
 func _show_damage() -> void:
@@ -151,7 +220,7 @@ func _show_damage() -> void:
 			spots.append(Vector4(0, 0, 0, 1))
 			pushes.append(Vector4.ZERO)
 	for look: String in _materials:
-		if look != "screen":
+		if look not in ["screen", "trip", "mirror"]:
 			_materials[look].set_shader_parameter("dent_count", car.damage.dents.size())
 			_materials[look].set_shader_parameter("dent_spot", spots)
 			_materials[look].set_shader_parameter("dent_push", pushes)
@@ -166,7 +235,13 @@ func toggle_wipers() -> void:
 
 func wash() -> void:
 	dirt = 0.0
-	_materials.paint.set_shader_parameter("dirt", 0.0)
+	_show_dirt()
+
+
+func _show_dirt() -> void:
+	for look: String in _materials:
+		if look not in ["screen", "trip", "mirror", "glass"]:
+			_materials[look].set_shader_parameter("dirt", dirt)
 
 
 func wiper_moving() -> bool:
@@ -175,6 +250,7 @@ func wiper_moving() -> bool:
 
 func _process(dt: float) -> void:
 	_turn("SteeringWheel", Vector3.UP, -car.steer * WHEEL_TURN)
+	crew.pose(dt)
 	_materials.brakelight.set_shader_parameter("glow_strength", 7.0 if car.brake_pedal() > 0.05 else 0.0)
 
 	# One full sweep there and back; finish it before parking.
@@ -187,12 +263,19 @@ func _process(dt: float) -> void:
 		_turn("WiperRight", Vector3.UP, -sweep)
 
 	_shift_push = move_toward(_shift_push, 1.0 if car.drivetrain.is_shifting() else 0.0, dt * 14.0)
-	_turn("Shifter", Vector3.RIGHT, _shift_push * 0.16)
-	_turn("Handbrake", Vector3.RIGHT, car.handbrake * 0.30)
+	var paddle := "PaddleRight" if car.drivetrain.gear_wanted() >= car.drivetrain.gear else "PaddleLeft"
+	for name_: String in ["PaddleLeft", "PaddleRight"]:
+		_parts[name_].basis = _parts.SteeringWheel.basis
+	if not crew.on_lever:
+		_parts[paddle].basis = _parts.SteeringWheel.basis * Basis(Vector3.FORWARD, (0.10 if paddle == "PaddleRight" else -0.10) * _shift_push)
+	_turn("Shifter", Vector3.RIGHT, crew.lever_push * 0.16)
+	_turn("Handbrake", Vector3.RIGHT, crew.brake_pull * 0.30)
 
 	if car.wheels[2].grounded and car.wheels[2].surface != Surface.Type.TARMAC:
 		dirt = minf(dirt + car.linear_velocity.length() * dt / 9000.0, 1.0)
-		_materials.paint.set_shader_parameter("dirt", dirt)
+		if absf(dirt - _shown_dirt) > 0.002:
+			_shown_dirt = dirt
+			_show_dirt()
 
 
 func _turn(part: String, axis: Vector3, angle: float) -> void:

@@ -3,6 +3,9 @@ render_mode cull_disabled, depth_draw_never, shadows_disabled;
 #include "car_dents.gdshaderinc"
 // Tinted from outside, almost clear from the driver's seat.
 
+// COLOR.r = distance to the edge of the pane.
+uniform sampler2D detail_tex : filter_linear_mipmap, repeat_enable;
+
 varying vec3 spot;
 varying float crushed;
 
@@ -46,8 +49,15 @@ void fragment() {
 		ALPHA = 0.52 + 0.4 * edge;
 	} else {
 		SPECULAR = 0.0;
-		ALPHA = 0.035;
+		// Dust and smears on the screen, thicker towards the corners.
+		float smear = texture(detail_tex, spot.xy * vec2(1.3, 2.1)).b;
+		ALBEDO = vec3(0.30, 0.29, 0.27);
+		ALPHA = 0.018 + 0.05 * smear * smear * (1.6 - COLOR.r);
 	}
+	// Black printed border.
+	float border = 1.0 - smoothstep(0.14, 0.26, COLOR.r);
+	ALBEDO = mix(ALBEDO, vec3(0.008), border);
+	ALPHA = mix(ALPHA, 1.0, border);
 	if (can_dent > 0.5 && dent_count > 0) {
 		float crack = cracks(spot);
 		ALBEDO = mix(ALBEDO, vec3(0.62, 0.68, 0.70), crack);

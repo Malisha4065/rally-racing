@@ -106,6 +106,19 @@ class Part:
                 uvs.append([(b / (m - 1), a / (n - 1)) for a, b in ((i, j), (i, j + 1), (i + 1, j + 1), (i + 1, j))])
         self.add([p for row in rows for p in row], faces, mat, uvs if uv else None)
 
+    def decal(self, at, width, height, region, mat="labels"):
+        """A flat picture facing local +Z. region = (left, bottom, right, top)."""
+        w, h, (a, b, c, d) = width / 2, height / 2, region
+        self.add([(-w, -h, 0), (w, -h, 0), (w, h, 0), (-w, h, 0)], [(0, 1, 2, 3)], mat, [((a, b), (c, b), (c, d), (a, d))], at)
+
+    def bolt(self, place, normal, radius=.005, mat="metal"):
+        """A button-head bolt with a dark socket."""
+        turn = Vector((1, 0, 0)).rotation_difference(Vector(normal)).to_matrix().to_4x4()
+        at = Matrix.Translation(place) @ turn
+        self.lathe([(-.001, radius * 1.45), (.0008, radius * 1.4), (.001, radius)], mat, 12, at=at)
+        self.lathe([(.0008, radius), (radius * .55, radius * .8), (radius * .7, radius * .45)], mat, 12, at=at)
+        self.lathe([(radius * .7, radius * .45), (radius * .3, radius * .4), (radius * .3, .0001)], "dark", 6, at=at)
+
     def build(self, location=(0, 0, 0), axes=None, sharp=32, fix_normals=True):
         mesh = bpy.data.meshes.new(self.name)
         mesh.from_pydata(self.verts, [], self.faces)
@@ -121,10 +134,25 @@ class Part:
         if fix_normals:
             bm = bmesh.new()
             bm.from_mesh(mesh)
-            bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+            # Labels are loose sheets that already face the right way.
+            loose = [i for i, name in enumerate(names) if name in ("labels", "trip")]
+            bmesh.ops.recalc_face_normals(bm, faces=[f for f in bm.faces if f.material_index not in loose])
             bm.to_mesh(mesh)
             bm.free()
         return finish(self.name, mesh, location, axes, sharp)
+
+
+def bend(points, radius=.06, steps=5):
+    """Rounds the corners of a path, like bent tube."""
+    points = [Vector(p) for p in points]
+    path = [points[0]]
+    for a, b, c in zip(points, points[1:], points[2:]):
+        r = min(radius, (a - b).length * .48, (c - b).length * .48)
+        start, end = b + (a - b).normalized() * r, b + (c - b).normalized() * r
+        for k in range(steps + 1):
+            t = k / steps
+            path.append(start * (1 - t) ** 2 + b * 2 * t * (1 - t) + end * t * t)
+    return path + [points[-1]]
 
 
 def finish(name, mesh, location=(0, 0, 0), axes=None, sharp=32):
@@ -145,9 +173,13 @@ def evaluated_mesh(obj):
     return bpy.data.meshes.new_from_object(obj.evaluated_get(graph), preserve_all_data_layers=True, depsgraph=graph)
 
 
-def bake_occlusion(objects, occluders, rays=36, reach=1.3):
-    """Stores how open each vertex is to its surroundings in the vertex colour."""
-    verts, faces = [(-9, -9, 0), (9, -9, 0), (9, 9, 0), (-9, 9, 0)], [(0, 1, 2, 3)]
+def bake_occlusion(objects, occluders, rays=36, reach=1.3, ground=True):
+    """Stores how open each vertex is to its surroundings in the red vertex colour.
+
+    Green and blue carry the point attributes "tint1" and "tint2": where a
+    material shows its second and third colour.
+    """
+    verts, faces = ([(-9, -9, 0), (9, -9, 0), (9, 9, 0), (-9, 9, 0)], [(0, 1, 2, 3)]) if ground else ([], [])
     for obj in occluders:
         first = len(verts)
         verts += [obj.matrix_world @ v.co for v in obj.data.vertices]
@@ -171,10 +203,55 @@ def bake_occlusion(objects, occluders, rays=36, reach=1.3):
             for x, y, z in directions:
                 hit = tree.ray_cast(start, side * x + other * y + normal * z, reach)
                 open_ += 1.0 if hit[0] is None else 0.35 * (hit[3] / reach)
-            values[v.index, :3] = open_ / rays
+            values[v.index, 0] = open_ / rays
+        for channel, name in ((1, "tint1"), (2, "tint2")):
+            tint = np.zeros(len(mesh.vertices), np.float32)
+            if name in mesh.attributes:
+                mesh.attributes[name].data.foreach_get("value", tint)
+            values[:, channel] = tint
         layer = mesh.color_attributes.new("Color", "FLOAT_COLOR", "POINT")
         layer.data.foreach_set("color", values.ravel())
         mesh.color_attributes.active_color = layer
+
+
+def mark_edges(obj, reach=.12, cuts=2):
+    """Stores each vertex's distance to the rim of its pane, for the black border."""
+    mesh = obj.data
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+    # Follow each rim as a loop and round off its corners.
+    ahead = {}
+    for edge in bm.edges:
+        if edge.is_boundary:
+            for v in edge.verts:
+                ahead.setdefault(v, []).append(edge.other_vert(v))
+    rim, left = [], set(ahead)
+    while left:
+        start = left.pop()
+        loop, last, here = [start.co.copy()], start, ahead[start][0]
+        while here is not start:
+            loop.append(here.co.copy())
+            left.discard(here)
+            last, here = here, next(v for v in ahead[here] if v is not last)
+        for _ in range(4):
+            loop = [p * (1 - t) + q * t for p, q in zip(loop, loop[1:] + loop[:1]) for t in (.25, .75)]
+        loop = loop[::4]
+        rim += zip(loop, loop[1:] + loop[:1])
+    bmesh.ops.subdivide_edges(bm, edges=bm.edges, cuts=cuts, use_grid_fill=True)
+    bm.to_mesh(mesh)
+    bm.free()
+    starts = np.array([a[:] for a, _ in rim])
+    along = np.array([(b - a)[:] for a, b in rim])
+    lengths = (along ** 2).sum(1)
+    values = np.ones((len(mesh.vertices), 4), np.float32)
+    for v in mesh.vertices:
+        p = np.array(v.co[:]) - starts
+        t = np.clip((p * along).sum(1) / lengths, 0, 1)[:, None]
+        values[v.index, :3] = min(1.0, np.sqrt(((p - along * t) ** 2).sum(1).min()) / reach)
+    layer = mesh.color_attributes.new("Color", "FLOAT_COLOR", "POINT")
+    layer.data.foreach_set("color", values.ravel())
+    mesh.color_attributes.active_color = layer
 
 
 def export(path, objects):
