@@ -12,6 +12,7 @@ var gear := 1  ## -1 reverse, 0 neutral
 var running := true
 var clutch_pedal := 0.0  ## 1 = pressed
 var auto_clutch := true
+var held := false  ## Waiting at the start: the engine can rev freely.
 var limiter_active := false
 var shift_timer := 0.0
 
@@ -98,7 +99,7 @@ func _engine_torque(throttle: float) -> float:
 
 
 func _clutch_capacity(gearbox_speed: float) -> float:
-	if gear == 0 or is_shifting():
+	if gear == 0 or held or is_shifting():
 		return 0.0
 	var engaged := 1.0 - clutch_pedal
 	if auto_clutch:

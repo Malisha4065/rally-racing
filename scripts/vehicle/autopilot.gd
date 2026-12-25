@@ -6,6 +6,7 @@ var car: Car
 var path: StagePath
 var pace := 0.8  ## Share of available grip it plans to use.
 var distance := 0.0
+var top_speed := 50.0  ## m/s
 
 
 func _init(target: Car, stage_path: StagePath) -> void:
@@ -28,7 +29,7 @@ func _physics_process(_dt: float) -> void:
 
 	# Fastest speed now that still allows braking for every bend ahead.
 	var grip: float = Surface.DATA[path.def.road_surface].grip * 9.8 * pace
-	var allowed := 50.0
+	var allowed := top_speed
 	var ahead := 0.0
 	while ahead < 170.0:
 		var curvature := absf(path.value_at(path.curvatures, distance + ahead))

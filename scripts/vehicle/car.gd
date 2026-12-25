@@ -38,6 +38,11 @@ var brake := 0.0
 var steer := 0.0
 var handbrake := 0.0
 var clutch := 0.0
+## Held on the brakes, at the start line and after the finish.
+var held := false:
+	set(value):
+		held = value
+		drivetrain.held = value
 
 ## Returns the Surface.Type at a world position.
 var surface_lookup := func(_position: Vector3) -> int: return Surface.Type.GRAVEL
@@ -134,14 +139,17 @@ func place(at: Transform3D) -> void:
 
 
 func _physics_process(dt: float) -> void:
-	var pedals := gearbox.update(dt, throttle, brake, clutch, forward_speed())
+	var pedals := gearbox.update(dt, throttle, 0.0 if held else brake, clutch, forward_speed())
 	_drive_pedal = pedals.x
-	_brake_pedal = pedals.y
+	_brake_pedal = 1.0 if held else pedals.y
 	drivetrain.tick(dt, _drive_pedal)
 	steer_angle = -steer * deg_to_rad(spec.max_steer_degrees)
 	_update_suspension()
 	_update_tyres(dt)
 	_apply_aerodynamics()
+	if held and linear_velocity.length() < 0.6:
+		# Locked wheels still creep on a slope, so pin the car down.
+		linear_velocity = linear_velocity.project(global_basis.y)
 	_update_visuals(dt)
 
 

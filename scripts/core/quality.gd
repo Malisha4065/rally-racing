@@ -5,7 +5,6 @@ extends RefCounted
 enum Level { LOW, MEDIUM, HIGH, ULTRA }
 
 const NAMES := ["Low", "Medium", "High", "Ultra"]
-const FILE := "user://settings.cfg"
 
 ## scale: render resolution. near / mid / plants: metres where full trees,
 ## simple trees and undergrowth end. trees: metres where distant trees end.
@@ -22,16 +21,11 @@ const PRESETS: Array[Dictionary] = [
 
 
 static func saved() -> Level:
-	var file := ConfigFile.new()
-	file.load(FILE)
-	return clampi(file.get_value("graphics", "quality", Level.MEDIUM), 0, Level.size() - 1) as Level
+	return clampi(Settings.read("graphics", "quality", Level.MEDIUM), 0, Level.size() - 1) as Level
 
 
 static func save(level: Level) -> void:
-	var file := ConfigFile.new()
-	file.load(FILE)
-	file.set_value("graphics", "quality", level)
-	file.save(FILE)
+	Settings.write("graphics", "quality", level)
 
 
 static func apply(level: Level, view: Viewport, sky: DaySky, terrain: Terrain, forest: Forest) -> void:

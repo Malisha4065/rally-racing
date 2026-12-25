@@ -7,6 +7,7 @@ extends Node
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	var game: Node = load("res://scenes/main.tscn").instantiate()
+	game.autostart = true
 	add_child(game)
 	await game.loaded
 	var from := float(args[1])
@@ -17,6 +18,7 @@ func _ready() -> void:
 	game.is_loaded = true
 	game.car.place(game.stage.pose_at(from))
 	game.codriver.restart(game.stage.progress)
+	game.run.begin_rolling(game.stage.progress)
 	game.camera.set_view(int(args[2]) if args.size() > 2 else 0)
 	game.camera.snap()
 	game.get_children().filter(func(n: Node) -> bool: return n is PlayerDriver)[0].queue_free()

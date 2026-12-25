@@ -20,6 +20,7 @@ func _init(stage_def: StageDef) -> void:
 	add_child(road)
 	forest = Forest.new(path)
 	add_child(forest)
+	add_child(StageMarkers.new(path))
 	progress = path.start_distance()
 
 

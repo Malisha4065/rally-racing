@@ -9,6 +9,7 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	_game = load("res://scenes/main.tscn").instantiate()
+	_game.autostart = true
 	add_child(_game)
 	await _game.loaded
 	_game.is_loaded = false

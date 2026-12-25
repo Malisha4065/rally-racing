@@ -10,7 +10,6 @@ enum Timing { LATE, NORMAL, EARLY }
 
 const MODE_NAMES := ["voice and icons", "voice only", "icons only", "off"]
 const TIMING_NAMES := ["late", "normal", "early"]
-const FILE := "user://settings.cfg"
 const VOICE := "res://assets/voice/%s.ogg"
 
 ## Seconds between the end of a call and the moment the driver must act on it.
@@ -46,6 +45,8 @@ func _init(path: StagePath) -> void:
 		_load_clip(note.link)
 	SoundBuses.set_up()
 	_speaker.bus = SoundBuses.CODRIVER
+	for i in 6:
+		_load_clip("count_%d" % i)
 	add_child(_speaker)
 	restart(path.start_distance())
 
@@ -65,6 +66,15 @@ func restart(from: float) -> void:
 	_finishing = null
 	_clip_left = 0.0
 	_speaker.stop()
+
+
+## Says something that is not a pacenote, before anything else in line.
+func say(word: String) -> void:
+	_queue.push_front([word, null])
+
+
+func is_busy() -> bool:
+	return _clip_left > 0.0 or not _queue.is_empty()
 
 
 ## Index of the first note the car has not finished yet.
@@ -203,29 +213,24 @@ func _clip_time(word: String) -> float:
 # --- Settings ---------------------------------------------------------------
 
 func load_settings() -> void:
-	var file := ConfigFile.new()
-	file.load(FILE)
-	mode = clampi(file.get_value("codriver", "mode", mode), 0, Mode.size() - 1) as Mode
-	timing = clampi(file.get_value("codriver", "timing", timing), 0, Timing.size() - 1) as Timing
+	mode = clampi(Settings.read("codriver", "mode", mode), 0, Mode.size() - 1) as Mode
+	timing = clampi(Settings.read("codriver", "timing", timing), 0, Timing.size() - 1) as Timing
 
 
-func _save_settings() -> void:
-	var file := ConfigFile.new()
-	file.load(FILE)
-	file.set_value("codriver", "mode", mode)
-	file.set_value("codriver", "timing", timing)
-	file.save(FILE)
+func save_settings() -> void:
+	Settings.write("codriver", "mode", mode)
+	Settings.write("codriver", "timing", timing)
 
 
 func cycle_mode() -> String:
 	mode = (mode + 1) % Mode.size() as Mode
 	if not speaks():
 		_speaker.stop()
-	_save_settings()
+	save_settings()
 	return "Codriver: " + MODE_NAMES[mode]
 
 
 func cycle_timing() -> String:
 	timing = (timing + 1) % Timing.size() as Timing
-	_save_settings()
+	save_settings()
 	return "Codriver calls: " + TIMING_NAMES[timing]

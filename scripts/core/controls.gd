@@ -19,7 +19,7 @@ const KEYS := {
 	"wipers": [KEY_T],
 	"codriver_mode": [KEY_N],
 	"codriver_timing": [KEY_B],
-	"quit": [KEY_ESCAPE],
+	"pause": [KEY_ESCAPE, KEY_P],
 }
 
 const BUTTONS := {
@@ -29,6 +29,7 @@ const BUTTONS := {
 	"clutch": JOY_BUTTON_X,
 	"camera": JOY_BUTTON_Y,
 	"reset_car": JOY_BUTTON_BACK,
+	"pause": JOY_BUTTON_START,
 }
 
 ## action: [axis, direction]

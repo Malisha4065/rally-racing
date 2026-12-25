@@ -9,6 +9,16 @@ func _init(target: Car) -> void:
 	car = target
 
 
+func set_active(active: bool) -> void:
+	set_physics_process(active)
+	set_process_unhandled_input(active)
+	car.throttle = 0.0
+	car.brake = 0.0
+	car.handbrake = 0.0
+	car.steer = 0.0
+
+
+
 func _physics_process(dt: float) -> void:
 	var rise := 1.0 - exp(-dt * 14.0)
 	car.throttle = lerpf(car.throttle, Input.get_action_strength("throttle"), rise)

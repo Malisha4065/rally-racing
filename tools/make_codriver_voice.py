@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Records the codriver's voice clips with Piper, an offline speech tool.
 
-Usage: tools/make_codriver_voice.py <piper program> <voice.onnx>
+Usage: tools/make_codriver_voice.py <piper program> <voice.onnx> [--all]
+Makes the clips that are missing, or every clip with --all.
 Needs ffmpeg. The voice used is listed in CREDITS.md.
 """
 import array
@@ -34,6 +35,8 @@ def phrases():
             clips[f"{side}_{grade}"] = f"{side} {NUMBERS[grade]},"
             for size in ("long", "short"):
                 clips[f"{side}_{grade}_{size}"] = f"{side} {NUMBERS[grade]} {size},"
+    for count, word in enumerate(["go!", "one.", "two.", "three.", "four.", "five."]):
+        clips[f"count_{count}"] = word
     for grade in range(7):
         clips[f"tightens_{grade}"] = f"tightens {NUMBERS[grade]},"
         clips[f"opens_{grade}"] = f"opens {NUMBERS[grade]},"
@@ -69,6 +72,10 @@ def main():
     piper, voice = sys.argv[1:3]
     os.makedirs(OUT, exist_ok=True)
     clips = phrases()
+    if "--all" not in sys.argv:
+        clips = {name: text for name, text in clips.items() if not os.path.exists(f"{OUT}/{name}.ogg")}
+    if not clips:
+        return
     with tempfile.TemporaryDirectory() as work:
         lines = "\n".join(json.dumps({"text": text, "output_file": f"{work}/{name}.wav"})
                           for name, text in clips.items())
