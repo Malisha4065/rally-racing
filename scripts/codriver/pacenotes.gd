@@ -56,6 +56,15 @@ static func write(path: StagePath) -> Array[PaceNote]:
 		note.end = crest
 		notes.append(note)
 
+	for wash in path.washes:
+		_add_warning(notes, PaceNote.Kind.DIP, wash - 26.0, wash + 26.0, path)
+	for i in range(1, path.dunes.size()):
+		if path.dunes[i] > 0.5 != (path.dunes[i - 1] > 0.5):
+			var at := i * StagePath.SPACING
+			# Grip returns on gravel, which needs no warning.
+			if path.dunes[i] > 0.5:
+				_add_warning(notes, PaceNote.Kind.SAND, at, at, path)
+
 	var finish := PaceNote.new()
 	finish.kind = PaceNote.Kind.FINISH
 	finish.at = path.finish_distance()
@@ -74,6 +83,21 @@ static func write(path: StagePath) -> Array[PaceNote]:
 		if i + 1 < notes.size():
 			note.link = _link(notes[i + 1].at - note.end)
 	return notes
+
+
+## Adds a warning, moved ahead of a corner that is already under way there.
+static func _add_warning(notes: Array[PaceNote], kind: PaceNote.Kind, at: float, end: float, path: StagePath) -> void:
+	if at < path.start_distance() or at > path.finish_distance():
+		return
+	for note in notes:
+		if note.kind == PaceNote.Kind.CORNER and at > note.at - 4.0 and at < note.end:
+			at = note.at - 4.0
+			end = at
+	var warning := PaceNote.new()
+	warning.kind = kind
+	warning.at = at
+	warning.end = end
+	notes.append(warning)
 
 
 static func _length_of(grade: int, angle: float) -> int:

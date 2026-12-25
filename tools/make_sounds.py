@@ -277,6 +277,27 @@ def road():
     save("wind", level(np.array(sides), 0.14), True)
 
 
+def desert():
+    count = RATE * 3
+    sides = []
+    for _side in range(2):
+        # Tyres pushing through sand: a soft hiss over a deep, uneven rush.
+        hiss = noise(count, band(1500, 7000, 1)) * sway(count, 22, 0.4)
+        push = noise(count, band(130, 620, 1)) * sway(count, 8, 0.45)
+        thud = noise(count, band(35, 120)) * sway(count, 7, 0.4)
+        sides.append(hiss / rms(hiss) * 0.42 + push / rms(push) * 0.8 + thud / rms(thud) * 0.9)
+    save("sand_roll", level(np.array(sides), 0.14), True)
+    count = RATE * 8
+    sides = []
+    for _side in range(2):
+        # Wind in the open, swelling and falling, with sand carried along.
+        gust = noise(count, band(120, 520, 1)) * sway(count, 0.45, 0.55)
+        whistle = noise(count, band(620, 780)) * sway(count, 0.6, 0.9)
+        grit = noise(count, band(3000, 8000, 1)) * sway(count, 0.9, 0.8)
+        sides.append(gust / rms(gust) + whistle / rms(whistle) * 0.16 + grit / rms(grit) * 0.14)
+    save("desert_wind", level(np.array(sides), 0.12), True)
+
+
 def knocks():
     for i in range(8):
         # A stone thrown up against the floor or a wheel arch.
@@ -309,6 +330,6 @@ def knocks():
 
 
 os.makedirs(OUT, exist_ok=True)
-for make in (engine, turbo, gearbox, pops, road, knocks):
+for make in (engine, turbo, gearbox, pops, road, knocks, desert):
     make()
 print("DONE", len(os.listdir(OUT)))

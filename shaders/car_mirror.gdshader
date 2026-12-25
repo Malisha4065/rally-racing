@@ -5,6 +5,8 @@ shader_type spatial;
 uniform vec3 sky_color : source_color = vec3(0.62, 0.72, 0.84);
 uniform vec3 trees_color : source_color = vec3(0.22, 0.27, 0.16);
 uniform vec3 road_color : source_color = vec3(0.52, 0.45, 0.37);
+// 0 = a forest road, 1 = open desert with hills on the horizon.
+uniform float open_country = 0.0;
 uniform sampler2D detail_tex : filter_linear_mipmap, repeat_enable;
 
 varying vec3 spot;
@@ -38,6 +40,11 @@ void fragment() {
 	float trunks = 0.55 + 0.9 * texture(detail_tex, vec2(ray.x * 6.0, 0.7)).b;
 	ground = mix(ground, trees_color * trunks, smoothstep(4.2, 5.2, road_edge));
 	vec3 world = slope > 0.0 ? mix(trees_color * trunks, sky_color, smoothstep(wood, wood + 0.008, slope)) : ground;
+	float hills = 0.012 + texture(detail_tex, vec2(ray.x * 0.9, 0.55)).b * 0.030;
+	vec3 plain = slope > 0.0
+			? mix(trees_color * 0.75, sky_color, smoothstep(hills, hills + 0.004, slope))
+			: mix(road_color, trees_color, smoothstep(2.0, 2.8, road_edge) * smoothstep(0.0, -0.02, slope));
+	world = mix(world, plain, open_country);
 	seen = mix(seen, world * 0.8, open);
 	ALBEDO = vec3(0.0);
 	EMISSION = seen;

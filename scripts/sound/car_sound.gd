@@ -3,7 +3,7 @@ extends Node
 ## Everything you hear from the car: engine, turbo, gears, tyres and knocks.
 
 const SOUND := "res://assets/sound/%s.wav"
-const LOOPS := ["turbo", "whine", "gravel_roll", "gravel_slide", "grass_roll", "wind"]
+const LOOPS := ["turbo", "whine", "gravel_roll", "gravel_slide", "grass_roll", "sand_roll", "wind", "desert_wind"]
 ## One-shot sounds and how many versions of each there are.
 const SHOTS := {"pop": 6, "blowoff": 3, "shift": 3, "stone": 8, "thump": 3, "crash": 3,
 		"grind": 0, "starter": 0, "wiper": 0}
@@ -13,6 +13,7 @@ const WHINE_PITCH := 1000.0  ## Hz of the recorded whine.
 
 var car: Car
 var inside := false
+var windy := false  ## Open country: the wind is heard even when standing.
 var played := {}  ## Name -> times played, for tests.
 
 var _engine := EngineSound.new()
@@ -216,6 +217,7 @@ func _process(dt: float) -> void:
 
 	var gravel := 0.0
 	var grass := 0.0
+	var sand := 0.0
 	var slide := 0.0
 	for wheel in car.wheels:
 		if not wheel.grounded:
@@ -224,6 +226,8 @@ func _process(dt: float) -> void:
 		var amount := clampf(rolling / 32.0, 0.0, 1.2) * 0.25
 		if wheel.surface == Surface.Type.GRASS or wheel.surface == Surface.Type.SNOW:
 			grass += amount
+		elif wheel.surface == Surface.Type.SAND or wheel.surface == Surface.Type.PACKED_SAND:
+			sand += amount
 		else:
 			gravel += amount
 		slide += clampf((wheel.slip - 0.75) / 1.6, 0.0, 1.0) * clampf(rolling / 14.0, 0.0, 1.0) * 0.25
@@ -231,6 +235,9 @@ func _process(dt: float) -> void:
 	var quick := clampf(speed / 40.0, 0.0, 1.0)
 	_blend("gravel_roll", pow(gravel, 0.8) * near, 0.72 + 0.45 * quick, smooth)
 	_blend("grass_roll", pow(grass, 0.8) * near * 1.1, 0.75 + 0.4 * quick, smooth)
+	_blend("sand_roll", pow(sand, 0.8) * near * 1.15, 0.72 + 0.4 * quick, smooth)
+	if windy:
+		_blend("desert_wind", 0.16 if inside else 0.38, 1.0, smooth)
 	_blend("gravel_slide", slide * near * 0.95, 0.78 + 0.35 * quick, smooth)
 	_blend("wind", quick * quick * (0.42 if inside else 0.65), 0.8 + 0.5 * quick, smooth)
 

@@ -67,12 +67,22 @@ func _draw_card(note: PaceNote, away: float, is_next: bool) -> void:
 		PaceNote.Kind.CREST, PaceNote.Kind.JUMP:
 			_draw_crest(note.kind == PaceNote.Kind.JUMP, color)
 			caption = "JUMP" if note.kind == PaceNote.Kind.JUMP else "CREST"
+		PaceNote.Kind.DIP:
+			_draw_crest(false, color, -1.0)
+			caption = "DIP"
+		PaceNote.Kind.SAND:
+			for i in 3:
+				var wave := PackedVector2Array()
+				for x in 25:
+					wave.append(Vector2(20 + x * 2.7, 30 + i * 17 + 5.0 * sin(x * 0.52 + i)))
+				draw_polyline(wave, Color(0.93, 0.74, 0.45, fade), 6.0, true)
+			caption = "SAND"
 		PaceNote.Kind.FINISH:
 			for x in 5:
 				for y in 4:
 					draw_rect(Rect2(22 + x * 12, 22 + y * 12, 12, 12), Color.WHITE if (x + y) % 2 else Color.BLACK)
 			caption = "FINISH"
-	if note.caution:
+	if note.caution or note.kind == PaceNote.Kind.DIP or note.kind == PaceNote.Kind.SAND:
 		draw_colored_polygon(PackedVector2Array([Vector2(86, 58), Vector2(98, 79), Vector2(74, 79)]), Color("ff3b30"))
 		_text("!", Vector2(86, 77), 17, Color.WHITE)
 	_text(caption, Vector2(CARD.x * 0.5, CARD.y - 11), 15, Color(1, 1, 1, fade))
@@ -112,11 +122,12 @@ func _draw_turn(note: PaceNote, box: Rect2, color: Color) -> void:
 			tip - side * 11.0 - ahead * 3.0]), color)
 
 
-func _draw_crest(is_jump: bool, color: Color) -> void:
+## up: 1 for a crest, -1 for a dip.
+func _draw_crest(is_jump: bool, color: Color, up := 1.0) -> void:
 	var line := PackedVector2Array()
 	for i in 25:
 		var x := i / 24.0
-		line.append(Vector2(16 + x * 72, 70 - 26 * exp(-pow((x - 0.5) * 4.6, 2.0))))
+		line.append(Vector2(16 + x * 72, (70 if up > 0.0 else 40) - 26 * up * exp(-pow((x - 0.5) * 4.6, 2.0))))
 	draw_polyline(line, color, 7.0, true)
 	if is_jump:
 		draw_line(Vector2(52, 38), Vector2(52, 26), color, 6.0)

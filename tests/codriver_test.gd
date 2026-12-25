@@ -10,20 +10,21 @@ var _failures := 0
 func _ready() -> void:
 	var seeds := OS.get_cmdline_user_args()
 	if seeds.is_empty():
-		seeds = PackedStringArray(["4065", "1", "2", "3", "99"])
-	for seed_value in seeds:
-		if not seed_value.is_valid_int():
-			continue
+		seeds = PackedStringArray(["4065", "1", "2", "3", "99", "sunfall_basin"])
+	for wanted in seeds:
 		for reversed: bool in [false, true]:
-			_check_stage(int(seed_value), reversed)
+			var def := StageDef.find(wanted)
+			if wanted.is_valid_int():
+				def.seed_value = int(wanted)
+			def.reversed = reversed
+			_check_stage(def)
 	print("RESULT: ", "PASS" if _failures == 0 else "%d FAILED" % _failures)
 	get_tree().quit(_failures)
 
 
-func _check_stage(seed_value: int, reversed: bool) -> void:
-	var def := StageDef.new()
-	def.seed_value = seed_value
-	def.reversed = reversed
+func _check_stage(def: StageDef) -> void:
+	var seed_value := def.seed_value
+	var reversed := def.reversed
 	var path := StagePath.new(def)
 	var codriver := Codriver.new(path)
 	var notes := codriver.notes
@@ -40,6 +41,11 @@ func _check_stage(seed_value: int, reversed: bool) -> void:
 	_check("every word has a voice clip", silent == 0)
 	if silent > 0:
 		return
+
+	var dips := notes.filter(func(n: PaceNote) -> bool: return n.kind == PaceNote.Kind.DIP).size()
+	var sands := notes.filter(func(n: PaceNote) -> bool: return n.kind == PaceNote.Kind.SAND).size()
+	_check("every riverbed and stretch of sand has a warning (%d and %d)" % [dips, sands],
+			dips == path.washes.size() and sands == (0 if def.zones.is_empty() else 1))
 
 	# Every real bend in the road must be covered by a note the right way round.
 	var uncovered := 0

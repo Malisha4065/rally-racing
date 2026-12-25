@@ -2,7 +2,7 @@ class_name PaceNote
 extends RefCounted
 ## One instruction from the codriver.
 
-enum Kind { CORNER, CREST, JUMP, FINISH }
+enum Kind { CORNER, CREST, JUMP, FINISH, DIP, SAND }
 
 var kind := Kind.CORNER
 var at := 0.0  ## Where it begins, in metres along the road.
@@ -32,7 +32,8 @@ func runs_on() -> bool:
 ## Names of the voice clips for this note, without the link.
 func words() -> PackedStringArray:
 	var result := PackedStringArray()
-	if caution:
+	# There is no clip for these yet, so the card on screen tells what it is.
+	if caution or kind == Kind.DIP or kind == Kind.SAND:
 		result.append("caution")
 	match kind:
 		Kind.CREST: result.append("crest")

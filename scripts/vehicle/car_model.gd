@@ -69,6 +69,7 @@ const GLOWS := {
 var car: Car
 var dash := DashDisplay.new()
 var crew: CrewPose
+var mirror: ShaderMaterial
 var wiping := false
 var dirt := FRESH_DIRT  ## 0 = just washed, 1 = end of a long stage.
 
@@ -194,7 +195,7 @@ func _make_materials() -> void:
 		cover.set_shader_parameter("cover", true)
 		cover.set_shader_parameter("tint", Color(0.75, 0.78, 0.80) if look == "lens" else Color(0.45, 0.01, 0.01))
 		_materials[look] = cover
-	var mirror := ShaderMaterial.new()
+	mirror = ShaderMaterial.new()
 	mirror.shader = load("res://shaders/car_mirror.gdshader")
 	mirror.set_shader_parameter("detail_tex", detail)
 	_materials.mirror = mirror
