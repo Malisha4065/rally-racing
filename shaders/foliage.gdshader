@@ -7,6 +7,7 @@ render_mode cull_disabled;
 
 uniform sampler2D atlas : source_color, filter_linear_mipmap, repeat_disable;
 uniform float fade_length = 0.0;
+uniform float roadside_to = 0.0; // Undergrowth beside the road reaches this far.
 uniform float wind = 0.22;
 uniform float brightness = 1.0;
 uniform bool is_grass = false;
@@ -16,10 +17,15 @@ varying float tint;
 void vertex() {
 	vec3 origin = MODEL_MATRIX[3].xyz;
 	float away = distance(origin.xz, viewer.xz);
-	lod_range = pick_lod(away, IN_SHADOW_PASS);
-	float size = lod_range.y > lod_range.x ? 1.0 : 0.0;
+	float size;
 	if (fade_length > 0.0) {
-		size *= 1.0 - smoothstep(show_to - fade_length, show_to, away);
+		// Undergrowth: each plant has its own reach. Same rule as in forest.gd.
+		float reach = mix(show_to, max(show_to, roadside_to), INSTANCE_CUSTOM.w);
+		lod_range = vec2(0.0, 1.0);
+		size = 1.0 - smoothstep(reach - fade_length, reach, away);
+	} else {
+		lod_range = pick_lod(away, IN_SHADOW_PASS);
+		size = lod_range.y > lod_range.x ? 1.0 : 0.0;
 	}
 	VERTEX *= size;
 	vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;

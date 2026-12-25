@@ -7,16 +7,17 @@ enum Level { LOW, MEDIUM, HIGH, ULTRA }
 const NAMES := ["Low", "Medium", "High", "Ultra"]
 
 ## scale: render resolution. near / mid / plants: metres where full trees,
-## simple trees and undergrowth end. trees: metres where distant trees end.
+## simple trees and undergrowth end. roadside: the same for undergrowth beside
+## the road. trees: metres where distant trees end.
 const PRESETS: Array[Dictionary] = [
 	{"scale": 0.5, "msaa": Viewport.MSAA_DISABLED, "ssao": false, "glow": false, "splits": 1,
 		"shadow_size": 1024, "shadow_reach": 28.0, "soft": 0, "near": 8.0, "mid": 40.0, "plants": 26.0, "trees": 650.0},
 	{"scale": 0.6, "msaa": Viewport.MSAA_DISABLED, "ssao": false, "glow": false, "splits": 2,
 		"shadow_size": 2048, "shadow_reach": 60.0, "soft": 0, "near": 10.0, "mid": 60.0, "plants": 34.0, "trees": 900.0},
 	{"scale": 1.0, "msaa": Viewport.MSAA_2X, "ssao": true, "glow": true, "splits": 4,
-		"shadow_size": 4096, "shadow_reach": 120.0, "soft": 2, "near": 26.0, "mid": 135.0, "plants": 58.0, "trees": 1300.0},
+		"shadow_size": 4096, "shadow_reach": 120.0, "soft": 2, "near": 26.0, "mid": 135.0, "plants": 58.0, "roadside": 160.0, "trees": 1300.0},
 	{"scale": 1.0, "msaa": Viewport.MSAA_4X, "ssao": true, "glow": true, "splits": 4,
-		"shadow_size": 8192, "shadow_reach": 190.0, "soft": 3, "near": 42.0, "mid": 200.0, "plants": 78.0, "trees": 1600.0},
+		"shadow_size": 8192, "shadow_reach": 190.0, "soft": 3, "near": 42.0, "mid": 200.0, "plants": 78.0, "roadside": 240.0, "trees": 1600.0},
 ]
 
 
@@ -46,4 +47,4 @@ static func apply(level: Level, view: Viewport, sky: DaySky, terrain: Terrain, f
 	RenderingServer.directional_soft_shadow_filter_set_quality(preset.soft)
 	# Low draws coarser hills further out.
 	terrain.split = 0.6 if level == Level.LOW else 1.0
-	forest.set_ranges(preset.near, preset.mid, preset.plants, preset.trees)
+	forest.set_ranges(preset.near, preset.mid, preset.plants, preset.trees, preset.get("roadside", 0.0))

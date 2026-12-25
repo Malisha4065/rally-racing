@@ -62,6 +62,30 @@ func _ready() -> void:
 		stage.stream(viewer)
 		await get_tree().physics_frame
 
+	# Undergrowth beside the road reaches further on High and Ultra.
+	forest.set_ranges(26.0, 135.0, 58.0, 1300.0, 160.0)
+	await stage.load_around(from)
+	var bare := 0
+	for ahead in range(0, 160, 8):
+		var spot := path.sample(from + ahead)
+		var block := Vector2i((Vector2(spot.x, spot.z) / Forest.BLOCK).floor())
+		bare += 0 if forest._plants.has(block) and forest._plants[block].node else 1
+	_check("roadside grass is there 160 m ahead before the start (%d gaps)" % bare, bare == 0)
+	var wrong := 0
+	var far_plants := 0
+	for plants: Forest.Plants in forest._plants.values():
+		for mesh: String in plants.drawn:
+			var rows: PackedFloat32Array = plants.drawn[mesh].buffer
+			for reach in Forest.REACHES + 1:
+				var count: int = plants.counts[mesh][reach]
+				# The last one counted reaches this step, the next one does not.
+				if count > 0 and roundi(rows[count * 16 - 1] * Forest.REACHES) < reach:
+					wrong += 1
+				if count < rows.size() / 16 and roundi(rows[count * 16 + 15] * Forest.REACHES) >= reach:
+					wrong += 1
+			far_plants += plants.counts[mesh][Forest.REACHES / 2]
+	_check("no grass is left out while it can be seen (%d wrong, %d far plants)" % [wrong, far_plants], wrong == 0 and far_plants > 200)
+
 	# Fly along the road at 200 km/h, 60 frames a second.
 	forest.set_ranges(10.0, 60.0, 34.0, 900.0)
 	for i in 60:

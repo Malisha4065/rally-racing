@@ -7,7 +7,8 @@ const TREES := ["spruce_a", "spruce_b", "pine_a", "pine_b"]
 var near_to := 26.0  ## Full-detail trees end here (metres).
 var far_to := 1300.0  ## Distant trees have faded out by here.
 var mid_to := 135.0  ## Simpler trees end here, pictures take over.
-var plants_to := 58.0  ## Undergrowth fades out by here.
+var plants_to := 58.0  ## Undergrowth fades out by here,
+var roadside_to := 58.0  ## or by here when it grows beside the road.
 var meshes := {}  ## Name -> Mesh with materials.
 var impostor: Mesh
 var tree_heights := PackedFloat32Array()  ## Impostor picture height per tree.
@@ -85,12 +86,13 @@ func _shader(file: String, role: String) -> ShaderMaterial:
 	return material
 
 
-func set_ranges(near: float, mid: float, plants: float, far: float) -> void:
+func set_ranges(near: float, mid: float, plants: float, far: float, roadside := 0.0) -> void:
 	near_to = near
 	mid_to = mid
 	plants_to = plants
+	roadside_to = maxf(plants, roadside)
 	far_to = far
-	var near_blend := near * 0.3
+	var near_blend := minf(near * 0.3, 2.5)  # These two look alike, and grain shows up close.
 	var mid_blend := mid * 0.3
 	for material: ShaderMaterial in _materials:
 		var span := Vector2(0.0, 100000.0)
@@ -105,7 +107,9 @@ func set_ranges(near: float, mid: float, plants: float, far: float) -> void:
 			"far":
 				span = Vector2(mid, far)
 				blend = Vector2(mid_blend, far * 0.2)
-			"plants": span = Vector2(0.0, plants)
+			"plants":
+				span = Vector2(0.0, plants)
+				material.set_shader_parameter("roadside_to", roadside_to)
 		material.set_shader_parameter("show_from", span.x)
 		material.set_shader_parameter("show_to", span.y)
 		material.set_shader_parameter("blend_from", blend.x)

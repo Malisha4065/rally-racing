@@ -16,6 +16,8 @@ const NEAR_AHEAD := 3.0
 const MID_AHEAD := 6.0
 const SOLID_WITHIN := 80.0
 const PLANT_SPACING := 0.62
+const ROADSIDE := 16.0  ## Undergrowth this close to the road can be seen from afar.
+const REACHES := 16  ## Different distances at which roadside plants end.
 const MAX_JOBS := 3
 const LOADING_JOBS := 16
 const BUILDS_PER_FRAME := 2
@@ -36,6 +38,8 @@ class Tile:
 class Plants:
 	var origin := Vector2.ZERO
 	var buffers := {}
+	var counts := {}  ## Mesh name -> how many plants reach at least each step.
+	var drawn := {}  ## Mesh name -> MultiMesh.
 	var task := -1
 	var node: Node3D
 
@@ -46,6 +50,7 @@ var view_distance := 1300.0
 
 var _tiles := {}
 var _plants := {}
+var _beside_road := {}  ## Block -> true when roadside plants can grow in it.
 var _near := {}  ## Block -> nodes with full-detail trees.
 var _mid := {}
 var _bodies := {}  ## Block -> physics body.
@@ -84,8 +89,8 @@ func stream(viewer: Vector3) -> void:
 	_stream_solids(at)
 
 
-func set_ranges(near: float, mid: float, plants: float, trees: float) -> void:
-	kit.set_ranges(near, mid, plants, trees)
+func set_ranges(near: float, mid: float, plants: float, trees: float, roadside := 0.0) -> void:
+	kit.set_ranges(near, mid, plants, trees, roadside)
 	view_distance = trees
 
 
@@ -94,7 +99,7 @@ func is_ready_near(viewer: Vector3) -> bool:
 	for key: Vector2i in _cells(at, view_distance, TILE):
 		if not _tiles.has(key) or _tiles[key].node == null:
 			return false
-	for key: Vector2i in _cells(at, kit.plants_to, BLOCK):
+	for key: Vector2i in _plant_cells(at, 0.0):
 		if not _plants.has(key) or _plants[key].node == null:
 			return false
 	return true
@@ -266,7 +271,7 @@ func _finish_jobs() -> void:
 				_build_tile(job)
 			else:
 				for mesh: String in job.buffers:
-					_draw(job.node, kit.meshes[mesh], job.buffers[mesh], false)
+					job.drawn[mesh] = _draw(job.node, kit.meshes[mesh], job.buffers[mesh], false).multimesh
 				job.buffers = {}
 
 
@@ -328,13 +333,52 @@ func _stream_blocks(shown: Dictionary, at: Vector2, reach: float, ahead: float, 
 
 # --- Undergrowth --------------------------------------------------------------
 
+## Blocks that need undergrowth: all close ones, further on only by the road.
+func _plant_cells(at: Vector2, margin: float) -> Array[Vector2i]:
+	var close := _cells(at, kit.plants_to + margin, BLOCK)
+	if kit.roadside_to <= kit.plants_to:
+		return close
+	for key in _cells(at, kit.roadside_to + margin, BLOCK):
+		if _is_beside_road(key) and _gap(at, Vector2(key) * BLOCK, BLOCK) > kit.plants_to + margin:
+			close.append(key)
+	return close
+
+
+func _is_beside_road(key: Vector2i) -> bool:
+	if not _beside_road.has(key):
+		var found := false
+		for i in 9:
+			var spot := (Vector2(key) + Vector2(i % 3, floorf(i / 3.0)) * 0.5) * BLOCK
+			# Every spot in the block is within 11.4 m of one of these nine.
+			found = found or path.locate(spot.x, spot.y).x < ROADSIDE + 11.4
+		_beside_road[key] = found
+	return _beside_road[key]
+
+
+## The lowest reach, 0 to REACHES, that still shows at a distance.
+func _reach_step(gap: float) -> int:
+	if gap <= kit.plants_to or kit.roadside_to <= kit.plants_to:
+		return 0
+	return clampi(ceili((gap - kit.plants_to) / (kit.roadside_to - kit.plants_to) * REACHES), 0, REACHES)
+
+
 func _stream_plants(at: Vector2) -> void:
 	for key: Vector2i in _plants.keys():
 		var plants: Plants = _plants[key]
-		if plants.task < 0 and _gap(at, plants.origin, BLOCK) > kit.plants_to + 20.0:
+		if plants.task >= 0:
+			continue
+		var gap := _gap(at, plants.origin, BLOCK)
+		if gap > (kit.roadside_to if _is_beside_road(key) else kit.plants_to) + 20.0:
 			plants.node.queue_free()
 			_plants.erase(key)
-	for key in _cells(at, kit.plants_to + 12.0, BLOCK):
+			continue
+		# Skips plants the shader hides anyway.
+		var step := _reach_step(gap)
+		for mesh: String in plants.drawn:
+			var shown: int = plants.counts[mesh][step]
+			if plants.drawn[mesh].visible_instance_count != shown:
+				plants.drawn[mesh].visible_instance_count = shown
+	for key in _plant_cells(at, 12.0):
 		if _running >= (LOADING_JOBS if hurry else MAX_JOBS):
 			return
 		if _plants.has(key):
@@ -352,7 +396,9 @@ func _plan_plants(plants: Plants, key: Vector2i) -> void:
 	rng.seed = hash(Vector3i(key.x, key.y, path.def.seed_value + 5))
 	var buffers := {}
 	for mesh: String in ["grass_a", "grass_b", "fern", "shrub"]:
-		buffers[mesh] = PackedFloat32Array()
+		buffers[mesh] = []
+		for step in REACHES + 1:
+			buffers[mesh].append(PackedFloat32Array())
 	var side_count := int(BLOCK / PLANT_SPACING)
 	for i in side_count * side_count:
 		var x := plants.origin.x + (i % side_count + rng.randf()) * PLANT_SPACING
@@ -375,10 +421,26 @@ func _plan_plants(plants: Plants, key: Vector2i) -> void:
 			continue
 		var at := Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * size),
 				Vector3(x, path.ground(x, z).x - 0.02, z))
-		_append(buffers[mesh], at, 0, rng.randf(), 0.0)
-	for mesh: String in buffers.keys():
-		if not buffers[mesh].is_empty():
-			plants.buffers[mesh] = buffers[mesh]
+		# Beside the road every plant has its own reach, most of them long.
+		var step := 0
+		if side < ROADSIDE:
+			var luck := fposmod(x * 7.13 + z * 3.77, 1.0)
+			step = clampi(ceili((1.0 - luck * luck) * REACHES), 1, REACHES)
+		var row: PackedFloat32Array = buffers[mesh][step]
+		_append(row, at, 0, rng.randf(), 0.0)
+		row[-1] = float(step) / REACHES
+		buffers[mesh][step] = row
+	# Longest reach first, so the rest can be left out far away.
+	for mesh: String in buffers:
+		var all := PackedFloat32Array()
+		var counts := PackedInt32Array()
+		counts.resize(REACHES + 1)
+		for step in range(REACHES, -1, -1):
+			all.append_array(buffers[mesh][step])
+			counts[step] = all.size() / 16
+		if not all.is_empty():
+			plants.buffers[mesh] = all
+			plants.counts[mesh] = counts
 
 
 # --- Collision ----------------------------------------------------------------
