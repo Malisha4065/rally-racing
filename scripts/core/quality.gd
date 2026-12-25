@@ -11,7 +11,7 @@ const NAMES := ["Low", "Medium", "High", "Ultra"]
 ## lines: height of the 3D picture before it is stretched to the window, 0 for
 ## the window's own. Fixed, so full screen costs little more than a window. near / mid / plants: metres where full trees,
 ## simple trees and undergrowth end. roadside: the same for undergrowth beside
-## the road. trees: metres where distant trees end.
+## the road. sharpen: 0 to 1, about 1.6 ms on built-in graphics. trees: metres where distant trees end.
 const PRESETS: Array[Dictionary] = [
 	{"lines": 450, "msaa": Viewport.MSAA_DISABLED, "ssao": false, "glow": false, "splits": 1,
 		"shadow_size": 1024, "shadow_reach": 28.0, "soft": 0, "near": 8.0, "mid": 40.0, "plants": 26.0, "trees": 650.0},
@@ -21,7 +21,7 @@ const PRESETS: Array[Dictionary] = [
 	# took a third of the frame, SSAO a fifth and MSAA a sixth. A 4096 shadow map
 	# took 10 to 20 ms more than a 2048 one, however soft or split up.
 	{"lines": 720, "msaa": Viewport.MSAA_DISABLED, "ssao": false, "glow": true, "splits": 2,
-		"shadow_size": 2048, "shadow_reach": 120.0, "soft": 1, "near": 26.0, "mid": 135.0, "plants": 58.0, "roadside": 160.0, "trees": 1300.0},
+		"shadow_size": 2048, "shadow_reach": 120.0, "soft": 1, "sharpen": 0.5, "near": 26.0, "mid": 135.0, "plants": 58.0, "roadside": 160.0, "trees": 1300.0},
 	{"lines": 0, "msaa": Viewport.MSAA_4X, "ssao": true, "glow": true, "splits": 4,
 		"shadow_size": 8192, "shadow_reach": 190.0, "soft": 3, "near": 42.0, "mid": 200.0, "plants": 78.0, "roadside": 240.0, "trees": 1600.0},
 ]

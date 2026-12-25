@@ -20,6 +20,7 @@ var menu: Menu
 var is_loaded := false
 var quality := Quality.saved()
 var _sky := DaySky.new()
+var _sharpen := Sharpen.new()
 var _hud: Hud
 var _menu_camera := Camera3D.new()
 var _menu_time := 0.0
@@ -43,10 +44,11 @@ func _ready() -> void:
 	menu.main_menu_pressed.connect(show_main_menu)
 	menu.quit_pressed.connect(get_tree().quit)
 	add_child(_sky)
+	add_child(_sharpen)
 	stage = Stage.new(StageDef.new())
 	add_child(stage)
 	set_quality(quality)
-	get_window().size_changed.connect(func() -> void: Quality.fit_window(quality, get_viewport()))
+	get_window().size_changed.connect(_fit_window)
 	car = Car.new()
 	car.surface_lookup = stage.path.surface_at
 	car.freeze = true
@@ -206,6 +208,13 @@ func _process(dt: float) -> void:
 func set_quality(level: Quality.Level) -> void:
 	quality = level
 	Quality.apply(level, get_viewport(), _sky, stage.terrain, stage.forest)
+	_fit_window()
+
+
+func _fit_window() -> void:
+	Quality.fit_window(quality, get_viewport())
+	_sharpen.strength = Quality.PRESETS[quality].get("sharpen", 0.0)
+	_sharpen.fit(get_viewport().scaling_3d_scale)
 
 
 ## The driver asks to be put back on the road, which costs time.

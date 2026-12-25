@@ -37,6 +37,11 @@ func _ready() -> void:
 			and Settings.read("game", "gearbox", -1) == Gearbox.Mode.SEQUENTIAL)
 	_press("Graphics")
 	_check("graphics setting changes and is saved", Settings.read("graphics", "quality", -1) == _game.quality)
+	_game.set_quality(Quality.Level.HIGH)
+	_check("High is sharpened when it is stretched", _game._sharpen.visible == (get_viewport().scaling_3d_scale < 0.99)
+			and _game._sharpen.strength > 0.0)
+	_game.set_quality(Quality.Level.MEDIUM)
+	_check("Medium is not, to stay fast", not _game._sharpen.visible)
 	_check("Medium draws the same number of lines in a window and in full screen",
 			roundi(Quality.render_scale(Quality.Level.MEDIUM, 900) * 900) == 600
 			and roundi(Quality.render_scale(Quality.Level.MEDIUM, 1080) * 1080) == 600)
