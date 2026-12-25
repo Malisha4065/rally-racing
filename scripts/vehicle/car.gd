@@ -1,0 +1,252 @@
+class_name Car
+extends RigidBody3D
+## Rally car simulated with four suspension rays and a slip-based tyre model.
+
+const SUBSTEPS := 4
+const RAY_TOP := 0.8
+const MIN_SLIP_SPEED := 3.0
+const AIR_DENSITY := 1.2
+
+class Wheel:
+	var position := Vector3.ZERO  ## Contact patch in car space at rest.
+	var is_front := false
+	var spin := 0.0  ## rad/s
+	var angle := 0.0
+	var compression := 0.0
+	var load := 0.0
+	var grounded := false
+	var contact := Vector3.ZERO
+	var normal := Vector3.UP
+	var surface := Surface.Type.GRAVEL
+	var slip := 0.0  ## 1 = at the grip limit, more = sliding.
+	var visual: Node3D
+
+var spec: CarSpec
+var drivetrain: Drivetrain
+var wheels: Array[Wheel] = []
+var steer_angle := 0.0
+
+## Driver inputs. Steering is -1 (left) to 1 (right), the rest are 0 to 1.
+var throttle := 0.0
+var brake := 0.0
+var steer := 0.0
+var handbrake := 0.0
+
+## Returns the Surface.Type at a world position.
+var surface_lookup := func(_position: Vector3) -> int: return Surface.Type.GRAVEL
+
+var _sag := 0.0
+var _ray := PhysicsRayQueryParameters3D.new()
+
+
+func _init(car_spec: CarSpec = null) -> void:
+	spec = car_spec if car_spec else CarSpec.new()
+	drivetrain = Drivetrain.new(spec)
+	mass = spec.mass
+	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
+	center_of_mass = spec.centre_of_mass
+	var size := spec.body_size
+	inertia = Vector3(
+		size.y * size.y + size.z * size.z,
+		size.x * size.x + size.z * size.z,
+		size.x * size.x + size.y * size.y) * spec.mass / 12.0
+	continuous_cd = true
+	can_sleep = false
+	linear_damp_mode = RigidBody3D.DAMP_MODE_REPLACE
+	angular_damp_mode = RigidBody3D.DAMP_MODE_REPLACE
+	physics_material_override = PhysicsMaterial.new()
+	physics_material_override.friction = 0.35
+	physics_material_override.bounce = 0.05
+	_sag = spec.mass * 9.8 / 4.0 / spec.spring_rate
+
+	_add_hull(Vector3(size.x, size.y * 0.42, size.z), Vector3(0, size.y * 0.42, 0))
+	_add_hull(Vector3(size.x * 0.78, size.y * 0.4, size.z * 0.5), Vector3(0, size.y * 0.8, 0.2))
+	for i in 4:
+		var wheel := Wheel.new()
+		wheel.is_front = i < 2
+		wheel.position = Vector3(
+			(-0.5 if i % 2 == 0 else 0.5) * spec.track, 0.0,
+			(-0.5 if i < 2 else 0.5) * spec.wheelbase)
+		wheels.append(wheel)
+
+
+func _ready() -> void:
+	_ray.exclude = [get_rid()]
+	add_child(CarPlaceholder.new(self))
+
+
+func _add_hull(size: Vector3, offset: Vector3) -> void:
+	var box := BoxShape3D.new()
+	box.size = size
+	var shape := CollisionShape3D.new()
+	shape.shape = box
+	shape.position = offset
+	add_child(shape)
+
+
+func forward_speed() -> float:
+	return -global_basis.z.dot(linear_velocity)
+
+
+## Angle between where the car points and where it travels, positive when
+## travelling to the right of the nose.
+func drift_angle() -> float:
+	var local := global_basis.inverse() * linear_velocity
+	if Vector2(local.x, local.z).length() < 3.0:
+		return 0.0
+	return atan2(local.x, absf(local.z))
+
+
+func place(at: Transform3D) -> void:
+	global_transform = at
+	linear_velocity = Vector3.ZERO
+	angular_velocity = Vector3.ZERO
+	drivetrain.reset()
+	for wheel in wheels:
+		wheel.spin = 0.0
+	reset_physics_interpolation()
+
+
+func _physics_process(dt: float) -> void:
+	drivetrain.tick(dt, throttle)
+	steer_angle = -steer * deg_to_rad(spec.max_steer_degrees)
+	_update_suspension()
+	_update_tyres(dt)
+	_apply_aerodynamics()
+	_update_visuals(dt)
+
+
+func _update_suspension() -> void:
+	var up := global_basis.y
+	var space := get_world_3d().direct_space_state
+	for wheel in wheels:
+		var top := global_transform * (wheel.position + Vector3.UP * RAY_TOP)
+		var reach := RAY_TOP + _sag
+		_ray.from = top
+		_ray.to = top - up * reach
+		var hit := space.intersect_ray(_ray)
+		wheel.grounded = not hit.is_empty()
+		if not wheel.grounded:
+			wheel.compression = 0.0
+			wheel.load = 0.0
+			continue
+		wheel.contact = hit.position
+		wheel.normal = hit.normal
+		wheel.compression = reach - top.distance_to(wheel.contact)
+		wheel.surface = surface_lookup.call(wheel.contact)
+
+	for i in 4:
+		var wheel := wheels[i]
+		if not wheel.grounded:
+			continue
+		var closing := -_velocity_at(wheel.contact).dot(wheel.normal)
+		var damping := spec.damping_bump if closing > 0.0 else spec.damping_rebound
+		var force := wheel.compression * spec.spring_rate + closing * damping
+		# Bump stop: stiffens sharply near the end of the travel.
+		var past_stop := wheel.compression - spec.travel * 0.8
+		if past_stop > 0.0:
+			force += past_stop * spec.spring_rate * 6.0
+		var opposite := wheels[i ^ 1]
+		var anti_roll := spec.anti_roll_front if wheel.is_front else spec.anti_roll_rear
+		force += (wheel.compression - opposite.compression) * anti_roll
+		wheel.load = clampf(force, 0.0, spec.mass * 9.8 * 4.0)
+		apply_force(wheel.normal * wheel.load, wheel.contact - global_position)
+
+
+func _velocity_at(point: Vector3) -> Vector3:
+	var centre := global_transform * center_of_mass
+	return linear_velocity + angular_velocity.cross(point - centre)
+
+
+func _update_tyres(dt: float) -> void:
+	var h := dt / SUBSTEPS
+	var radius := spec.wheel_radius
+	var forwards: Array[Vector3] = []
+	var sides: Array[Vector3] = []
+	var roll_speed := PackedFloat32Array([0, 0, 0, 0])
+	var side_speed := PackedFloat32Array([0, 0, 0, 0])
+	var grip := PackedFloat32Array([0, 0, 0, 0])
+	var spins := PackedFloat32Array([0, 0, 0, 0])
+	var force_long := PackedFloat32Array([0, 0, 0, 0])
+	var force_lat := PackedFloat32Array([0, 0, 0, 0])
+	var rest_load := spec.mass * 9.8 / 4.0
+
+	for i in 4:
+		var wheel := wheels[i]
+		var heading := -global_basis.z
+		if wheel.is_front:
+			heading = heading.rotated(global_basis.y, steer_angle)
+		var forward := heading.slide(wheel.normal).normalized()
+		forwards.append(forward)
+		sides.append(forward.cross(wheel.normal))
+		spins[i] = wheel.spin
+		if wheel.grounded:
+			var velocity := _velocity_at(wheel.contact)
+			roll_speed[i] = velocity.dot(forward)
+			side_speed[i] = velocity.dot(sides[i])
+			# Tyres grip proportionally less as they are loaded harder.
+			var sensitivity := clampf(1.08 - 0.08 * wheel.load / rest_load, 0.7, 1.08)
+			grip[i] = Surface.DATA[wheel.surface].grip * sensitivity * wheel.load
+
+	for _n in SUBSTEPS:
+		var drive := drivetrain.step(h, throttle, spins)
+		for i in 4:
+			var wheel := wheels[i]
+			var surface: Dictionary = Surface.DATA[wheel.surface]
+			var road_force := 0.0
+			var stiffness := 0.0
+			if wheel.grounded:
+				var reference := maxf(absf(roll_speed[i]), MIN_SLIP_SPEED)
+				var slip_long: float = (spins[i] * radius - roll_speed[i]) \
+						/ (reference * surface.slip_long)
+				var slip_lat: float = side_speed[i] / (reference * surface.slip_lat)
+				var slip := maxf(sqrt(slip_long * slip_long + slip_lat * slip_lat), 0.001)
+				var curve := 2.0 * slip / (1.0 + slip * slip)
+				if slip > 1.0:
+					curve = surface.slide + (1.0 - surface.slide) * curve
+				var scale := grip[i] * curve / slip
+				road_force = scale * slip_long
+				stiffness = scale * radius / (reference * surface.slip_long)
+				wheel.slip = slip
+				force_lat[i] -= scale * slip_lat / SUBSTEPS
+			else:
+				wheel.slip = 0.0
+
+			var bias := spec.brake_front_bias if wheel.is_front else 1.0 - spec.brake_front_bias
+			var braking := brake * spec.brake_torque * bias * 0.5
+			if not wheel.is_front:
+				braking += handbrake * spec.handbrake_torque * 0.5
+			braking += surface.drag * wheel.load * radius
+			# Implicit step: the tyre force is stiff at low speed, so divide by
+			# its slope to stay stable.
+			var damping: float = 1.0 + h * stiffness * radius / spec.wheel_inertia
+			var gain := h / (spec.wheel_inertia * damping)
+			var unbraked := spins[i] + (drive[i] - road_force * radius) * gain
+			var new_spin := move_toward(unbraked, 0.0, braking * gain)
+			# Use the tyre force that matches the new wheel speed.
+			force_long[i] += (road_force + stiffness * (new_spin - spins[i])) / SUBSTEPS
+			spins[i] = new_spin
+
+	for i in 4:
+		var wheel := wheels[i]
+		wheel.spin = spins[i]
+		if wheel.grounded:
+			apply_force(forwards[i] * force_long[i] + sides[i] * force_lat[i],
+					wheel.contact - global_position)
+
+
+func _apply_aerodynamics() -> void:
+	var speed := linear_velocity.length()
+	var pressure := 0.5 * AIR_DENSITY * speed
+	apply_central_force(-linear_velocity * pressure * spec.drag_area)
+	apply_central_force(-global_basis.y * pressure * speed * spec.downforce_area)
+
+
+func _update_visuals(dt: float) -> void:
+	for wheel in wheels:
+		wheel.angle = wrapf(wheel.angle - wheel.spin * dt, -PI, PI)
+		if wheel.visual:
+			var height := spec.wheel_radius - _sag + minf(wheel.compression, spec.travel)
+			wheel.visual.position = wheel.position + Vector3.UP * height
+			wheel.visual.basis = Basis(Vector3.UP, steer_angle if wheel.is_front else 0.0) \
+					* Basis(Vector3.RIGHT, wheel.angle)

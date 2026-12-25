@@ -1,0 +1,57 @@
+class_name Hud
+extends CanvasLayer
+## Speed, gear and rev counter.
+
+var car: Car
+var _speed := Label.new()
+var _gear := Label.new()
+var _revs := ProgressBar.new()
+var _info := Label.new()
+
+
+func _init(target: Car) -> void:
+	car = target
+	var root := Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(root)
+	var panel := VBoxContainer.new()
+	panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	panel.offset_left = -290
+	panel.offset_top = -180
+	panel.offset_right = -30
+	panel.offset_bottom = -30
+	root.add_child(panel)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_END
+	row.add_theme_constant_override("separation", 26)
+	panel.add_child(row)
+	for label: Label in [_gear, _speed]:
+		label.add_theme_font_size_override("font_size", 60)
+		_outline(label)
+		row.add_child(label)
+	_revs.show_percentage = false
+	_revs.custom_minimum_size.y = 12
+	_revs.max_value = car.spec.redline_rpm
+	panel.add_child(_revs)
+	_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_outline(_info)
+	panel.add_child(_info)
+
+
+func _outline(label: Label) -> void:
+	label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6))
+	label.add_theme_constant_override("outline_size", 6)
+
+
+func _process(_dt: float) -> void:
+	var gear := car.drivetrain.gear
+	_gear.text = "R" if gear < 0 else "N" if gear == 0 else str(gear)
+	_speed.text = "%d km/h" % roundi(car.linear_velocity.length() * 3.6)
+	_revs.value = car.drivetrain.rpm()
+	_revs.modulate = Color(1, 0.3, 0.2) if _revs.value > car.spec.redline_rpm * 0.93 else Color.WHITE
+	_info.text = info_text()
+
+
+func info_text() -> String:
+	return Surface.DATA[car.wheels[2].surface].name

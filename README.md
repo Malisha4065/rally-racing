@@ -23,3 +23,9 @@ Open the folder in Godot 4.8, or run `godot --path .`
 | Change camera | C | Y |
 | Reset car | R | Back |
 | Quit | Esc | - |
+
+## Tests
+
+```
+godot --headless --fixed-fps 120 --path . res://tests/physics_test.tscn
+```
