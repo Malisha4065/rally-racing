@@ -1,0 +1,21 @@
+# Godot
+.godot/
+*.translation
+export_credentials.cfg
+builds/
+# Blender backups
+*.blend1
+*.blend2
+# Secrets and local files
+.env
+.env.*
+*.pem
+*.key
+*.keystore
+.claude/
+# Junk
+*.log
+*.tmp
+.DS_Store
+__pycache__/
+screenshots/
