@@ -15,6 +15,8 @@ const GOOD := Color("4cd787")
 const BAD := Color("ff5a4d")
 const SOFT := Color(1, 1, 1, 0.62)
 const WIDTH := 460.0
+const FRAME_LIMITS := [0, 60, 45, 30]
+const FRAME_LIMIT_NAMES := ["Off", "60 fps", "45 fps", "30 fps"]
 
 const CONTROL_LIST := [
 	["Throttle and brake", "W / S or Up / Down", "RT / LT"],
@@ -197,6 +199,9 @@ func _options_page() -> void:
 	_choice("Graphics", Quality.NAMES, game.quality, func(i: int) -> void:
 		game.set_quality(i)
 		Quality.save(i as Quality.Level))
+	_choice("Frame rate limit", FRAME_LIMIT_NAMES, maxi(FRAME_LIMITS.find(Engine.max_fps), 0), func(i: int) -> void:
+		Settings.write("graphics", "max_fps", FRAME_LIMITS[i])
+		game.apply_frame_limit())
 	_choice("Fullscreen", ["Off", "On"], int(Settings.read("game", "fullscreen", false)), func(i: int) -> void:
 		Settings.write("game", "fullscreen", i == 1)
 		game.apply_window())

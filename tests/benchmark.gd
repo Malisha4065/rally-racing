@@ -11,6 +11,7 @@ func _ready() -> void:
 	_game = load("res://scenes/main.tscn").instantiate()
 	_game.autostart = true
 	add_child(_game)
+	Engine.max_fps = 0
 	await _game.loaded
 	_game.is_loaded = false
 	_game.car.freeze = true

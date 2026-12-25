@@ -30,6 +30,7 @@ var _off_time := 0.0
 
 func _ready() -> void:
 	apply_window()
+	apply_frame_limit()
 	menu = Menu.new(self)
 	menu.visible = not autostart
 	add_child(menu)
@@ -89,6 +90,11 @@ func _ready() -> void:
 	else:
 		_open_main_menu()
 	loaded.emit()
+
+
+## Fewer frames keep a laptop cooler, so it does not slow down on long stages.
+func apply_frame_limit() -> void:
+	Engine.max_fps = maxi(Settings.read("graphics", "max_fps", 0), 0)
 
 
 func apply_window() -> void:

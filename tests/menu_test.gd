@@ -42,6 +42,12 @@ func _ready() -> void:
 			and _game._sharpen.strength > 0.0)
 	_game.set_quality(Quality.Level.MEDIUM)
 	_check("Medium is not, to stay fast", not _game._sharpen.visible)
+	_press("Frame rate limit")
+	_press("Frame rate limit")
+	_check("frame rate limit works and is saved", Engine.max_fps == 45 and Settings.read("graphics", "max_fps", 0) == 45)
+	_press("Frame rate limit")
+	_press("Frame rate limit")
+	_check("frame rate limit can be turned off again", Engine.max_fps == 0 and Settings.read("graphics", "max_fps", -1) == 0)
 	_check("Medium draws the same number of lines in a window and in full screen",
 			roundi(Quality.render_scale(Quality.Level.MEDIUM, 900) * 900) == 600
 			and roundi(Quality.render_scale(Quality.Level.MEDIUM, 1080) * 1080) == 600)

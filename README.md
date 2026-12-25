@@ -71,6 +71,9 @@ in full screen on Intel Iris Xe. Low holds 60 on the same laptop. High shows far
 more forest and suits a small graphics card: 28 to 45 frames per second on a
 GeForce MX330. Ultra needs a strong graphics card.
 
+**Frame rate limit** in Options holds the game at 60, 45 or 30 frames per second.
+A steady lower rate keeps a laptop cooler, so it slows down less on a long stage.
+
 ## Rebuilding the models and sounds
 
 ```
