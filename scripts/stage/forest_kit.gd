@@ -6,6 +6,7 @@ const TREES := ["spruce_a", "spruce_b", "pine_a", "pine_b"]
 
 var near_to := 26.0  ## Full-detail trees end here (metres).
 var far_to := 1300.0  ## Distant trees have faded out by here.
+var mid_from := 23.5  ## Simpler trees start to show here,
 var mid_to := 135.0  ## Simpler trees end here, pictures take over.
 var shade_to := 120.0  ## Trees cast shadows up to here.
 var plants_to := 58.0  ## Undergrowth fades out by here,
@@ -113,6 +114,7 @@ func set_ranges(near: float, mid: float, plants: float, far: float, roadside := 
 	far_to = far
 	var near_blend := minf(near * 0.3, 2.5)  # These two look alike, and grain shows up close.
 	var mid_blend := mid * 0.3
+	mid_from = near - near_blend
 	for material: ShaderMaterial in _materials:
 		var span := Vector2(0.0, 100000.0)
 		var blend := Vector2.ONE

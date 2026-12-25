@@ -67,9 +67,9 @@ func _ready() -> void:
 	for block: Vector2i in forest._cells(Vector2(viewer.x, viewer.z), forest.kit.shade_to, Forest.BLOCK):
 		var casters := 0
 		for shades: Dictionary in [forest._shade, forest._leafy_shade]:
-			if shades.has(block) and shades[block].visible:
+			if shades.has(block) and shades[block].node.visible:
 				casters += 1
-				for trees_: MultiMeshInstance3D in shades[block].get_children():
+				for trees_: MultiMeshInstance3D in shades[block].kinds:
 					shaded += 1 if trees_.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY else 0
 		twice += 0 if casters == 1 else 1
 	_check("every tree nearby casts one shadow (%d blocks wrong)" % twice, twice == 0 and shaded > 20)
@@ -103,6 +103,9 @@ func _ready() -> void:
 	for i in 60:
 		stage.stream(viewer)
 	var gaps := 0
+	var left_out := 0
+	var sent := 0
+	var held := 0
 	for i in 600:
 		var spot := path.sample(from + i * 0.93)
 		stage.stream(spot)
@@ -110,7 +113,15 @@ func _ready() -> void:
 		for level: Array in [[forest._near, 10.0], [forest._mid, 60.0]]:
 			for block in forest._cells(Vector2(spot.x, spot.z), level[1], Forest.BLOCK):
 				gaps += 0 if level[0].has(block) else 1
+		if i % 7 == 0:
+			for level: Array in [[forest._near, 0.0, 10.0], [forest._mid, forest.kit.mid_from, 60.0]]:
+				var count := _count_picks(level[0], spot, level[1], level[2])
+				left_out += count.x
+				sent += count.y
+				held += count.z
 	_check("3D trees are always ready before the swap (%d late)" % gaps, gaps == 0)
+	_check("no tree in view is left out at 200 km/h (%d missing)" % left_out, left_out == 0)
+	_check("only part of the trees are sent (%d of %d)" % [sent, held], sent > 1000 and sent < held * 0.8)
 	await stage.load_around(from)
 	for i in 60:
 		stage.stream(viewer)
@@ -151,6 +162,21 @@ func _ready() -> void:
 			(car.global_position - Vector3(start.x, car.global_position.y, start.z)).dot(toward) < place.x + 0.5)
 	print("RESULT: ", "PASS" if _failures == 0 else "%d FAILED" % _failures)
 	get_tree().quit(_failures)
+
+
+## Trees between two distances that are not sent, all sent and all held.
+func _count_picks(blocks: Dictionary, viewer: Vector3, from: float, to: float) -> Vector3i:
+	var count := Vector3i.ZERO
+	for block: Forest.Block in blocks.values():
+		for kind in block.kinds.size():
+			var rows := block.rows[kind]
+			count.y += block.picked[kind].size()
+			count.z += rows.size() / 16
+			for i in rows.size() / 16:
+				var away := Vector2(rows[i * 16 + 3] - viewer.x, rows[i * 16 + 11] - viewer.z).length()
+				if away >= from and away <= to and not block.picked[kind].has(i):
+					count.x += 1
+	return count
 
 
 func _plan(forest: Forest, key: Vector2i) -> Forest.Tile:

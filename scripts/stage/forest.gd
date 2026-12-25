@@ -15,6 +15,12 @@ const AHEAD_OF_VIEW := 60.0  ## Trees load this much before they can be seen.
 const NEAR_AHEAD := 3.0
 const MID_AHEAD := 6.0
 const SOLID_WITHIN := 80.0
+## Blocks only send the trees that can be seen, and pick again as the viewer
+## moves. Trees this close to being seen are sent as well.
+const PICK_MARGIN := 8.0
+const PICK_AFTER := 2.0  ## Metres to move before picking again,
+const PICK_LATE := 4.0  ## and before a block goes ahead of the others.
+const PICKS_PER_FRAME := 10
 const LEAFY_SHADE := 24.0  ## Trees this close cast shadows with every branch in them.
 const PLANT_SPACING := 0.62
 const ROADSIDE := 16.0  ## Undergrowth this close to the road can be seen from afar.
@@ -44,6 +50,40 @@ class Plants:
 	var task := -1
 	var node: Node3D
 
+## The trees of one block in one level of detail.
+class Block:
+	var node := Node3D.new()
+	var origin := Vector2.ZERO
+	var kinds: Array[MultiMeshInstance3D] = []
+	var rows: Array[PackedFloat32Array] = []  ## All trees, per kind.
+	var picked: Array[PackedInt32Array] = []  ## The ones that are sent.
+	var picked_at := Vector2.INF
+	var is_whole := true
+
+	func pick(at: Vector2, from: float, to: float) -> void:
+		picked_at = at
+		is_whole = true
+		var low := maxf(from, 0.0) ** 2
+		var high := to * to
+		for kind in kinds.size():
+			var all := rows[kind]
+			var chosen := PackedInt32Array()
+			for i in all.size() / 16:
+				var away := at.distance_squared_to(Vector2(all[i * 16 + 3], all[i * 16 + 11]))
+				if away >= low and away <= high:
+					chosen.append(i)
+			is_whole = is_whole and chosen.size() == all.size() / 16
+			if chosen == picked[kind]:
+				continue
+			picked[kind] = chosen
+			var sent := PackedFloat32Array()
+			for i in chosen:
+				sent.append_array(all.slice(i * 16, i * 16 + 16))
+			sent.resize(all.size())
+			kinds[kind].multimesh.buffer = sent
+			kinds[kind].multimesh.visible_instance_count = chosen.size()
+			kinds[kind].visible = not chosen.is_empty()
+
 var path: StagePath
 var kit := ForestKit.new()
 var hurry := false  ## While loading: ignore the per-frame limits.
@@ -52,9 +92,9 @@ var view_distance := 1300.0
 var _tiles := {}
 var _plants := {}
 var _beside_road := {}  ## Block -> true when roadside plants can grow in it.
-var _near := {}  ## Block -> nodes with full-detail trees.
+var _near := {}  ## Block position -> Block with full-detail trees.
 var _mid := {}
-var _shade := {}  ## Block -> nodes that only cast shadows, from plain shapes.
+var _shade := {}  ## Block position -> Block that only casts shadows, from plain shapes.
 var _leafy_shade := {}  ## The same from real branches, for blocks nearby.
 var _bodies := {}  ## Block -> physics body.
 var _shapes := {}
@@ -90,12 +130,16 @@ func stream(viewer: Vector3) -> void:
 	_stream_blocks(_near, at, kit.near_to, NEAR_AHEAD, "_near")
 	_stream_blocks(_mid, at, kit.mid_to, MID_AHEAD, "_mid")
 	_stream_shade(at)
+	_pick(_near, at, 0.0, kit.near_to)
+	_pick(_mid, at, kit.mid_from, kit.mid_to)
 	_stream_solids(at)
 
 
 func set_ranges(near: float, mid: float, plants: float, trees: float, roadside := 0.0, shade := INF) -> void:
 	kit.set_ranges(near, mid, plants, trees, roadside, shade)
 	view_distance = trees
+	for block: Block in _near.values() + _mid.values():
+		block.picked_at = Vector2.INF
 
 
 func is_ready_near(viewer: Vector3) -> bool:
@@ -313,7 +357,7 @@ func _tile_of(block: Vector2i) -> Tile:
 func _stream_blocks(shown: Dictionary, at: Vector2, reach: float, ahead: float, suffix: String) -> void:
 	for key: Vector2i in shown.keys():
 		if _gap(at, Vector2(key) * BLOCK, BLOCK) > reach + ahead + 6.0:
-			shown[key].queue_free()
+			shown[key].node.queue_free()
 			shown.erase(key)
 	var built := 0
 	for key in _cells(at, reach + ahead, BLOCK):
@@ -322,18 +366,49 @@ func _stream_blocks(shown: Dictionary, at: Vector2, reach: float, ahead: float, 
 		var tile := _tile_of(key)
 		if tile == null:
 			continue
-		var holder := Node3D.new()
-		add_child(holder)
+		var holder := Block.new()
+		holder.origin = Vector2(key) * BLOCK
+		add_child(holder.node)
 		shown[key] = holder
 		var block: Array = tile.blocks[posmod(key.x, BLOCKS) + posmod(key.y, BLOCKS) * BLOCKS]
 		for kind in 4:
 			if not block[kind].is_empty():
-				var trees := _draw(holder, kit.meshes[ForestKit.TREES[kind] + suffix], block[kind], false)
+				var trees := _draw(holder.node, kit.meshes[ForestKit.TREES[kind] + suffix], block[kind], false)
+				# The picked trees change, but where the block is does not.
+				trees.multimesh.custom_aabb = trees.multimesh.get_aabb()
+				holder.kinds.append(trees)
+				holder.rows.append(block[kind])
+				holder.picked.append(PackedInt32Array(range(block[kind].size() / 16)))
 				if suffix in ["_shade", "_leafy"]:
 					trees.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 		built += 1
 		if built >= 3 and not hurry:
 			return
+
+
+## Sends each block's trees between two distances only. The rest would be
+## hidden by the shader, but only after the graphics card had worked on them.
+func _pick(shown: Dictionary, at: Vector2, from: float, to: float) -> void:
+	from -= PICK_MARGIN
+	to += PICK_MARGIN
+	var left := PICKS_PER_FRAME
+	for overdue: float in [PICK_LATE, PICK_AFTER]:
+		for block: Block in shown.values():
+			if at.distance_to(block.picked_at) < overdue:
+				continue
+			# Most blocks are well inside the range and never change.
+			if block.is_whole and _gap(at, block.origin, BLOCK) >= from and _reach(at, block.origin) <= to:
+				continue
+			block.pick(at, from, to)
+			left -= 1
+			if left <= 0 and not hurry:
+				return
+
+
+## Distance to the furthest corner of a block.
+static func _reach(at: Vector2, origin: Vector2) -> float:
+	var half := Vector2.ONE * BLOCK / 2.0
+	return ((at - origin - half).abs() + half).length()
 
 
 ## Trees cast shadows through stand-ins: real branches close by, where their
@@ -342,7 +417,7 @@ func _stream_shade(at: Vector2) -> void:
 	_stream_blocks(_shade, at, kit.shade_to, 0.0, "_shade")
 	_stream_blocks(_leafy_shade, at, minf(LEAFY_SHADE, kit.shade_to), 0.0, "_leafy")
 	for key: Vector2i in _shade:
-		_shade[key].visible = not _leafy_shade.has(key)
+		_shade[key].node.visible = not _leafy_shade.has(key)
 
 
 # --- Undergrowth --------------------------------------------------------------
