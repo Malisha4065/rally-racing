@@ -3,14 +3,16 @@ extends CanvasLayer
 ## Speed, gear and rev counter.
 
 var car: Car
+var stage: Stage
 var _speed := Label.new()
 var _gear := Label.new()
 var _revs := ProgressBar.new()
 var _info := Label.new()
 
 
-func _init(target: Car) -> void:
+func _init(target: Car, on_stage: Stage) -> void:
 	car = target
+	stage = on_stage
 	var root := Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -60,4 +62,5 @@ func info_text() -> String:
 		return "Engine stalled: hold clutch and press F"
 	if car.gearbox.grinding:
 		return "Press the clutch to shift"
-	return "%s  |  %s" % [Gearbox.NAMES[car.gearbox.mode], Surface.DATA[car.wheels[2].surface].name]
+	return "%s  |  %.1f of %.1f km" % [Gearbox.NAMES[car.gearbox.mode],
+			maxf(stage.stage_distance(), 0.0) / 1000.0, stage.def.length / 1000.0]

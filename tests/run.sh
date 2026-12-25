@@ -10,6 +10,10 @@ jobs_list=(
 	"stage-2:res://tests/stage_test.tscn -- 2"
 	"stage-3:res://tests/stage_test.tscn -- 3"
 	"stage-99:res://tests/stage_test.tscn -- 99"
+	"drive-a:--fixed-fps 120 res://tests/drive_test.tscn -- 0 2550"
+	"drive-b:--fixed-fps 120 res://tests/drive_test.tscn -- 2500 5050"
+	"drive-c:--fixed-fps 120 res://tests/drive_test.tscn -- 5000 7550"
+	"drive-d:--fixed-fps 120 res://tests/drive_test.tscn -- 7500 9990"
 )
 run_one() {
 	local name="${1%%:*}" args="${1#*:}" log pid status

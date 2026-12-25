@@ -1,0 +1,57 @@
+class_name Stage
+extends Node3D
+## A complete stage: road, terrain and queries about where the car is on it.
+
+var def: StageDef
+var path: StagePath
+var terrain: Terrain
+var road: Road
+var progress := 0.0  ## Metres along the road, including the run-up.
+
+
+func _init(stage_def: StageDef) -> void:
+	def = stage_def
+	path = StagePath.new(def)
+	var ground := GroundMaterial.new(def)
+	terrain = Terrain.new(path, ground)
+	road = Road.new(path, ground)
+	add_child(terrain)
+	add_child(road)
+	progress = path.start_distance()
+
+
+func stream(viewer: Vector3) -> void:
+	var place := path.locate(viewer.x, viewer.z)
+	if place.x < 32.0:
+		progress = place.y * StagePath.SPACING
+	terrain.stream(viewer)
+	road.stream(progress)
+
+
+## True when the ground around a road position can hold a car.
+func is_ready_at(distance: float) -> bool:
+	return road.is_ready_at(distance) and road.is_ready_at(distance + 60.0) \
+			and terrain.is_ready_at(path.sample(distance))
+
+
+## Loads everything needed to start at a distance along the road.
+func load_around(distance: float) -> void:
+	progress = distance
+	var viewer := path.sample(distance)
+	while not (is_ready_at(distance) and terrain.is_settled()):
+		stream(viewer)
+		await get_tree().process_frame
+
+
+func start_pose() -> Transform3D:
+	return pose_at(path.start_distance())
+
+
+func pose_at(distance: float) -> Transform3D:
+	var pose := path.pose(distance)
+	pose.origin.y += 0.12
+	return pose
+
+
+func stage_distance() -> float:
+	return progress - path.start_distance()

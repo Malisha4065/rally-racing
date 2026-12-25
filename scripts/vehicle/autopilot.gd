@@ -1,0 +1,40 @@
+class_name Autopilot
+extends Node
+## Drives a car along a stage. Used by tests and demos.
+
+var car: Car
+var path: StagePath
+var pace := 0.8  ## Share of available grip it plans to use.
+var distance := 0.0
+
+
+func _init(target: Car, stage_path: StagePath) -> void:
+	car = target
+	path = stage_path
+	distance = path.start_distance()
+
+
+func _physics_process(_dt: float) -> void:
+	var at := car.global_position
+	var place := path.locate(at.x, at.z)
+	if place.x < 32.0:
+		distance = place.y * StagePath.SPACING
+	var speed := car.forward_speed()
+
+	var target := path.sample(distance + 5.0 + maxf(speed, 0.0) * 0.55)
+	var local := car.global_transform.affine_inverse() * target
+	var angle := atan2(local.x, -local.z)
+	car.steer = clampf(angle * 1.25 / deg_to_rad(car.spec.max_steer_degrees), -1.0, 1.0)
+
+	# Fastest speed now that still allows braking for every bend ahead.
+	var grip: float = Surface.DATA[path.def.road_surface].grip * 9.8 * pace
+	var allowed := 50.0
+	var ahead := 0.0
+	while ahead < 170.0:
+		var curvature := absf(path.value_at(path.curvatures, distance + ahead))
+		var corner_speed := sqrt(grip / maxf(curvature, 0.0025))
+		allowed = minf(allowed, sqrt(corner_speed * corner_speed + 2.0 * grip * 0.6 * ahead))
+		ahead += 4.0
+	var error := allowed - speed
+	car.throttle = clampf(error * 0.35, 0.0, 1.0)
+	car.brake = clampf(-error * 0.3 - 0.1, 0.0, 1.0) if speed > 2.0 else 0.0
