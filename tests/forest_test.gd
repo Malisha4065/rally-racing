@@ -62,6 +62,18 @@ func _ready() -> void:
 		stage.stream(viewer)
 		await get_tree().physics_frame
 
+	var twice := 0
+	var shaded := 0
+	for block: Vector2i in forest._cells(Vector2(viewer.x, viewer.z), forest.kit.shade_to, Forest.BLOCK):
+		var casters := 0
+		for shades: Dictionary in [forest._shade, forest._leafy_shade]:
+			if shades.has(block) and shades[block].visible:
+				casters += 1
+				for trees_: MultiMeshInstance3D in shades[block].get_children():
+					shaded += 1 if trees_.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY else 0
+		twice += 0 if casters == 1 else 1
+	_check("every tree nearby casts one shadow (%d blocks wrong)" % twice, twice == 0 and shaded > 20)
+
 	# Undergrowth beside the road reaches further on High and Ultra.
 	forest.set_ranges(26.0, 135.0, 58.0, 1300.0, 160.0)
 	await stage.load_around(from)

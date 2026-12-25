@@ -192,7 +192,8 @@ class Builder:
     Colour: R = ambient occlusion, G = how much the wind moves it, B = random.
     """
 
-    def __init__(self):
+    def __init__(self, solid=False):
+        self.solid = solid  # For shadows only: plain shapes, no leaf pictures.
         self.verts, self.faces, self.mats = [], [], []
         self.uvs, self.normals, self.colors = [], [], []
 
@@ -259,6 +260,9 @@ def atlas_uv(cell, u, v):
 
 def frond(b, base, heading, pitch, length, width, cell, segments, fold, droop, ao, wind, tint, centre):
     """A leafy card that bends along its length and folds along its spine."""
+    if b.solid:
+        leaf(b, base, heading, pitch - droop / 2, length, width, cell)
+        return
     out = np.array([math.cos(heading), math.sin(heading), 0.0])
     side = np.array([-math.sin(heading), math.cos(heading), 0.0])
     up = np.array([0.0, 0.0, 1.0])
@@ -282,15 +286,28 @@ def frond(b, base, heading, pitch, length, width, cell, segments, fold, droop, a
             b.face(points, [atlas_uv(cell, *q) for q in uv], normals, shades, "foliage")
 
 
+def leaf(b, base, heading, pitch, length, width, cell):
+    """The solid outline of a frond: about as much shade, without a texture."""
+    base = np.asarray(base, float)
+    out = np.array([math.cos(heading) * math.cos(pitch), math.sin(heading) * math.cos(pitch), math.sin(pitch)])
+    side = np.array([-math.sin(heading), math.cos(heading), 0.0])
+    # Needles cover a fifth of a spruce picture and a sixth of a pine one.
+    # Spruce twigs are widest near the middle, pine tufts sit at the end.
+    side *= width * (0.21 if cell == SPRUCE else 0.16)
+    widest = 0.45 if cell == SPRUCE else 0.65
+    points = [base, base + out * length * widest + side, base + out * length, base + out * length * widest - side]
+    b.face(points, [(0, 0)] * 4, [(0, 0, 1)] * 4, [(1, 0, 0)] * 4, "shade")
+
+
 # --- Plants -------------------------------------------------------------------
 
-def spruce(rng, height, radius, detail):
-    b = Builder()
+def spruce(rng, height, radius, detail, solid=False):
+    b = Builder(solid)
     lean = rng.uniform(-0.15, 0.15)
     rings = 7 if detail else 2
     trunk = [(lean * (i / rings) ** 2, 0, height * i / rings - (0.3 if i == 0 else 0)) for i in range(rings + 1)]
     tube(b, trunk, [0.0135 * height * (1 - i / rings) ** 0.85 + 0.015 for i in range(rings + 1)],
-         8 if detail else 4, ao=(0.7, 0.22), wind=0.15)
+         8 if detail else 4, "shade" if solid else "bark", ao=(0.7, 0.22), wind=0.15)
     count = 150 if detail else 38
     golden = math.pi * (3 - math.sqrt(5))
     for i in range(count):
@@ -316,8 +333,8 @@ def spruce(rng, height, radius, detail):
     return b
 
 
-def pine(rng, height, radius, detail):
-    b = Builder()
+def pine(rng, height, radius, detail, solid=False):
+    b = Builder(solid)
     bend = rng.uniform(-0.5, 0.5)
     rings = 8 if detail else 3
 
@@ -325,7 +342,7 @@ def pine(rng, height, radius, detail):
         return np.array([bend * math.sin(t * 2.4), bend * 0.5 * t * t, height * t])
     trunk = [stem(i / rings) - (0, 0, 0.3 if i == 0 else 0) for i in range(rings + 1)]
     tube(b, trunk, [0.0115 * height * (1 - 0.88 * i / rings) for i in range(rings + 1)],
-         9 if detail else 5, ao=(0.85, 0.6), wind=0.15)
+         9 if detail else 5, "shade" if solid else "bark", ao=(0.85, 0.6), wind=0.15)
     limbs = 26 if detail else 13
     golden = math.pi * (3 - math.sqrt(5))
     for i in range(limbs):
@@ -547,7 +564,7 @@ def main():
     foliage = make_atlas()
     bark = bpy.data.images.load(os.path.join(TEXTURES, "bark_albedo.webp"))
     bark.alpha_mode = "CHANNEL_PACKED"
-    materials = {name: bpy.data.materials.new(name) for name in ("grass", "rock", "wood")}
+    materials = {name: bpy.data.materials.new(name) for name in ("grass", "rock", "wood", "shade")}
     materials["bark"] = preview_material("bark", bark, False)
     materials["foliage"] = preview_material("foliage", foliage, True)
 
@@ -557,6 +574,7 @@ def main():
             ("pine_a", pine, 3, 19.0, 3.3), ("pine_b", pine, 4, 16.0, 3.4)):
         near = make(random.Random(seed), height, radius, True).build(name + "_near", materials)
         make(random.Random(seed), height, radius, False).build(name + "_mid", materials)
+        make(random.Random(seed), height, radius, False, True).build(name + "_shade", materials)
         trees.append((near, frame_height(near)))
     render_impostors(trees)
 

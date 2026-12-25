@@ -63,4 +63,5 @@ static func apply(level: Level, view: Viewport, sky: DaySky, terrain: Terrain, f
 	RenderingServer.directional_soft_shadow_filter_set_quality(preset.soft)
 	# Low draws coarser hills further out.
 	terrain.split = 0.6 if level == Level.LOW else 1.0
-	forest.set_ranges(preset.near, preset.mid, preset.plants, preset.trees, preset.get("roadside", 0.0))
+	forest.set_ranges(preset.near, preset.mid, preset.plants, preset.trees, preset.get("roadside", 0.0),
+			preset.shadow_reach)

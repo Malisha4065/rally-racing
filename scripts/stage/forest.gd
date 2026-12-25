@@ -15,6 +15,7 @@ const AHEAD_OF_VIEW := 60.0  ## Trees load this much before they can be seen.
 const NEAR_AHEAD := 3.0
 const MID_AHEAD := 6.0
 const SOLID_WITHIN := 80.0
+const LEAFY_SHADE := 24.0  ## Trees this close cast shadows with every branch in them.
 const PLANT_SPACING := 0.62
 const ROADSIDE := 16.0  ## Undergrowth this close to the road can be seen from afar.
 const REACHES := 16  ## Different distances at which roadside plants end.
@@ -53,6 +54,8 @@ var _plants := {}
 var _beside_road := {}  ## Block -> true when roadside plants can grow in it.
 var _near := {}  ## Block -> nodes with full-detail trees.
 var _mid := {}
+var _shade := {}  ## Block -> nodes that only cast shadows, from plain shapes.
+var _leafy_shade := {}  ## The same from real branches, for blocks nearby.
 var _bodies := {}  ## Block -> physics body.
 var _shapes := {}
 var _running := 0
@@ -86,11 +89,12 @@ func stream(viewer: Vector3) -> void:
 	_stream_tiles(at)
 	_stream_blocks(_near, at, kit.near_to, NEAR_AHEAD, "_near")
 	_stream_blocks(_mid, at, kit.mid_to, MID_AHEAD, "_mid")
+	_stream_shade(at)
 	_stream_solids(at)
 
 
-func set_ranges(near: float, mid: float, plants: float, trees: float, roadside := 0.0) -> void:
-	kit.set_ranges(near, mid, plants, trees, roadside)
+func set_ranges(near: float, mid: float, plants: float, trees: float, roadside := 0.0, shade := INF) -> void:
+	kit.set_ranges(near, mid, plants, trees, roadside, shade)
 	view_distance = trees
 
 
@@ -324,11 +328,21 @@ func _stream_blocks(shown: Dictionary, at: Vector2, reach: float, ahead: float, 
 		var block: Array = tile.blocks[posmod(key.x, BLOCKS) + posmod(key.y, BLOCKS) * BLOCKS]
 		for kind in 4:
 			if not block[kind].is_empty():
-				# Simple trees also cast the shadows of the full-detail ones.
-				_draw(holder, kit.meshes[ForestKit.TREES[kind] + suffix], block[kind], suffix == "_mid")
+				var trees := _draw(holder, kit.meshes[ForestKit.TREES[kind] + suffix], block[kind], false)
+				if suffix in ["_shade", "_leafy"]:
+					trees.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 		built += 1
 		if built >= 3 and not hurry:
 			return
+
+
+## Trees cast shadows through stand-ins: real branches close by, where their
+## pattern shows on the road, and light shapes beyond.
+func _stream_shade(at: Vector2) -> void:
+	_stream_blocks(_shade, at, kit.shade_to, 0.0, "_shade")
+	_stream_blocks(_leafy_shade, at, minf(LEAFY_SHADE, kit.shade_to), 0.0, "_leafy")
+	for key: Vector2i in _shade:
+		_shade[key].visible = not _leafy_shade.has(key)
 
 
 # --- Undergrowth --------------------------------------------------------------

@@ -7,6 +7,7 @@ const TREES := ["spruce_a", "spruce_b", "pine_a", "pine_b"]
 var near_to := 26.0  ## Full-detail trees end here (metres).
 var far_to := 1300.0  ## Distant trees have faded out by here.
 var mid_to := 135.0  ## Simpler trees end here, pictures take over.
+var shade_to := 120.0  ## Trees cast shadows up to here.
 var plants_to := 58.0  ## Undergrowth fades out by here,
 var roadside_to := 58.0  ## or by here when it grows beside the road.
 var meshes := {}  ## Name -> Mesh with materials.
@@ -26,6 +27,9 @@ func _init() -> void:
 	var wood := StandardMaterial3D.new()
 	wood.albedo_color = Color(0.62, 0.45, 0.27)
 	wood.roughness = 0.85
+	# Only ever drawn into the shadow map, so it needs no texture or shader.
+	var shade := StandardMaterial3D.new()
+	shade.cull_mode = BaseMaterial3D.CULL_DISABLED
 	for part: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
 		var mesh: ArrayMesh = part.mesh.duplicate()
 		var role := "plants"
@@ -49,11 +53,15 @@ func _init() -> void:
 					bark.set_shader_parameter("bark_albedo", load("res://assets/textures/bark_albedo.webp"))
 					bark.set_shader_parameter("bark_surface", load("res://assets/textures/bark_surface.webp"))
 					mesh.surface_set_material(i, bark)
+				"shade":
+					mesh.surface_set_material(i, shade)
 				"rock":
 					mesh.surface_set_material(i, rock)
 				"wood":
 					mesh.surface_set_material(i, wood)
 		meshes[String(part.name)] = mesh
+		if role == "mid":
+			meshes[part.name.replace("_mid", "_leafy")] = _leafy(mesh)
 	scene.free()
 
 	for tree: String in TREES:
@@ -66,6 +74,16 @@ func _init() -> void:
 	quad.material = pictures
 	impostor = quad
 	set_ranges(near_to, mid_to, plants_to, far_to)
+
+
+## A copy that shows at any distance, for casting shadows.
+func _leafy(mesh: ArrayMesh) -> Mesh:
+	var copy: ArrayMesh = mesh.duplicate()
+	for i in copy.get_surface_count():
+		var material: ShaderMaterial = copy.surface_get_material(i).duplicate()
+		_materials[material] = "props"
+		copy.surface_set_material(i, material)
+	return copy
 
 
 ## Same rule as frame_height() in blender/make_forest.py.
@@ -86,9 +104,10 @@ func _shader(file: String, role: String) -> ShaderMaterial:
 	return material
 
 
-func set_ranges(near: float, mid: float, plants: float, far: float, roadside := 0.0) -> void:
+func set_ranges(near: float, mid: float, plants: float, far: float, roadside := 0.0, shade := INF) -> void:
 	near_to = near
 	mid_to = mid
+	shade_to = minf(shade, mid)
 	plants_to = plants
 	roadside_to = maxf(plants, roadside)
 	far_to = far
