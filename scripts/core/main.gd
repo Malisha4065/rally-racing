@@ -252,8 +252,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("pause"):
 		pause()
 	elif event.is_action_pressed("quality"):
-		set_quality((quality + 1) % Quality.Level.size() as Quality.Level)
-		Quality.save(quality)
+		Quality.save((quality + 1) % Quality.Level.size() as Quality.Level)
+		set_quality(Quality.saved())
 		_hud.show_message("Graphics: " + Quality.NAMES[quality])
 	elif event.is_action_pressed("codriver_mode"):
 		_hud.show_message(codriver.cycle_mode())

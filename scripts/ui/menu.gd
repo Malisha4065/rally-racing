@@ -8,7 +8,7 @@ signal restart_pressed
 signal main_menu_pressed
 signal quit_pressed
 
-enum Page { CLOSED, LOADING, MAIN, PAUSE, OPTIONS, CONTROLS, RESULTS }
+enum Page { CLOSED, LOADING, MAIN, PAUSE, OPTIONS, GRAPHICS, CONTROLS, RESULTS }
 
 const ACCENT := Color("f0742b")
 const GOOD := Color("4cd787")
@@ -66,7 +66,9 @@ class ChoiceRow extends Button:
 		pressed.connect(step.bind(1))
 
 	func _show() -> void:
-		_value.text = "<  %s  >" % str(names[index]).capitalize()
+		var shown := str(names[index])
+		# Names such as FXAA keep their own capitals.
+		_value.text = "<  %s  >" % (shown.capitalize() if shown == shown.to_lower() else shown)
 
 	func step(by: int) -> void:
 		index = posmod(index + by, names.size())
@@ -144,6 +146,7 @@ func open(new_page: Page) -> void:
 		Page.MAIN: _main_page()
 		Page.PAUSE: _pause_page()
 		Page.OPTIONS: _options_page()
+		Page.GRAPHICS: _graphics_page()
 		Page.CONTROLS: _controls_page()
 		Page.RESULTS: _results_page()
 	for child in _box.get_children():
@@ -163,6 +166,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		match page:
 			Page.OPTIONS, Page.CONTROLS: open(_back_to)
+			Page.GRAPHICS: open(Page.OPTIONS)
 			Page.PAUSE: resume_pressed.emit()
 
 
@@ -196,15 +200,7 @@ func _pause_page() -> void:
 func _options_page() -> void:
 	_title("Options", "")
 	_gap(8)
-	_choice("Graphics", Quality.NAMES, game.quality, func(i: int) -> void:
-		game.set_quality(i)
-		Quality.save(i as Quality.Level))
-	_choice("Frame rate limit", FRAME_LIMIT_NAMES, maxi(FRAME_LIMITS.find(Engine.max_fps), 0), func(i: int) -> void:
-		Settings.write("graphics", "max_fps", FRAME_LIMITS[i])
-		game.apply_frame_limit())
-	_choice("Fullscreen", ["Off", "On"], int(Settings.read("game", "fullscreen", false)), func(i: int) -> void:
-		Settings.write("game", "fullscreen", i == 1)
-		game.apply_window())
+	_button("Graphics", open.bind(Page.GRAPHICS))
 	_choice("Gearbox", Gearbox.NAMES, game.car.gearbox.mode, func(i: int) -> void:
 		game.car.gearbox.set_mode(i as Gearbox.Mode)
 		Settings.write("game", "gearbox", i))
@@ -223,6 +219,38 @@ func _options_page() -> void:
 	_volume("Codriver", SoundBuses.CODRIVER)
 	_gap(12)
 	_button("Back", open.bind(_back_to))
+
+
+func _graphics_page() -> void:
+	_title("Graphics", "")
+	_gap(8)
+	# Choosing a preset sets the four parts below it as well.
+	_choice("Preset", Quality.NAMES, game.quality, func(i: int) -> void:
+		Quality.save(i as Quality.Level)
+		game.set_quality(i)
+		open(Page.GRAPHICS))
+	_line(Quality.title(game.quality), 18, SOFT)
+	var state: Label = _box.get_child(-1)
+	_part("Resolution", "lines", Quality.LINES_NAMES, state)
+	_part("Shadows", "shadows", Quality.SHADOW_NAMES, state)
+	_part("Edge smoothing", "smoothing", Quality.SMOOTHING_NAMES, state)
+	_part("Contact shading", "contact", ["Off", "On"], state)
+	_gap(8)
+	_choice("Frame rate limit", FRAME_LIMIT_NAMES, maxi(FRAME_LIMITS.find(Engine.max_fps), 0), func(i: int) -> void:
+		Settings.write("graphics", "max_fps", FRAME_LIMITS[i])
+		game.apply_frame_limit())
+	_choice("Fullscreen", ["Off", "On"], int(Settings.read("game", "fullscreen", false)), func(i: int) -> void:
+		Settings.write("game", "fullscreen", i == 1)
+		game.apply_window())
+	_gap(12)
+	_button("Back", open.bind(Page.OPTIONS))
+
+
+func _part(words: String, part: String, names: Array, state: Label) -> void:
+	_choice(words, names, Quality.part_of(game.quality, part), func(i: int) -> void:
+		Quality.save_part(part, i)
+		game.set_quality(game.quality)
+		state.text = Quality.title(game.quality))
 
 
 func _controls_page() -> void:

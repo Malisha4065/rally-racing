@@ -66,12 +66,22 @@ The codriver reads each corner before you reach it: a direction and a number.
 ## Graphics quality
 
 V cycles through Low, Medium (default), High and Ultra, and the choice is saved.
-Medium is meant for laptops with integrated graphics: about 50 frames per second
+Medium is meant for laptops with integrated graphics: about 55 frames per second
 in full screen on Intel Iris Xe. Low holds 60 on the same laptop. High shows far
-more forest and suits a small graphics card: 28 to 45 frames per second on a
-GeForce MX330. Ultra needs a strong graphics card.
+more forest at about 37. Ultra needs a strong graphics card.
 
-**Frame rate limit** in Options holds the game at 60, 45 or 30 frames per second.
+Options > Graphics has more. **Preset** sets everything at once; these can then be
+changed one by one, and choosing a preset or pressing V puts them back:
+
+- **Resolution:** height of the 3D picture before it is stretched to the window.
+  Lower this first when the game is slow.
+- **Shadows:** how sharp they are and how far they reach. Ultra is very heavy.
+- **Edge smoothing:** FXAA is nearly free. MSAA looks better and costs more.
+- **Contact shading:** soft shade in corners and under things. Costs a lot.
+
+How far trees and grass can be seen always follows the preset.
+
+**Frame rate limit** on the same page holds the game at 60, 45 or 30 frames per second.
 A steady lower rate keeps a laptop cooler, so it slows down less on a long stage.
 
 ## Rebuilding the models and sounds

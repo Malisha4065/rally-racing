@@ -36,24 +36,50 @@ func _ready() -> void:
 	_check("gearbox setting changes and is saved", _game.car.gearbox.mode == Gearbox.Mode.SEQUENTIAL
 			and Settings.read("game", "gearbox", -1) == Gearbox.Mode.SEQUENTIAL)
 	_press("Graphics")
-	_check("graphics setting changes and is saved", Settings.read("graphics", "quality", -1) == _game.quality)
-	_game.set_quality(Quality.Level.HIGH)
+	await _frames(2)
+	_check("graphics page opens", menu.page == Menu.Page.GRAPHICS)
+	var sun: DirectionalLight3D = _game._sky.sun
+	_check("Medium is not sharpened, to stay fast", not _game._sharpen.visible)
+	_press("Preset")  # From Medium to High.
+	await _frames(2)
+	_check("preset changes and is saved", _game.quality == Quality.Level.HIGH
+			and Settings.read("graphics", "quality", -1) == Quality.Level.HIGH)
 	_check("High is sharpened when it is stretched", _game._sharpen.visible == (get_viewport().scaling_3d_scale < 0.99)
 			and _game._sharpen.strength > 0.0)
-	_game.set_quality(Quality.Level.MEDIUM)
-	_check("Medium is not, to stay fast", not _game._sharpen.visible)
+	_check("the parts start from the preset", _value("Resolution") == "720 Lines" and _value("Shadows") == "High"
+			and _value("Edge smoothing") == "FXAA" and _value("Contact shading") == "Off")
+	_press("Contact shading")
+	_check("contact shading works by itself", _game._sky.environment.ssao_enabled and _game.quality == Quality.Level.HIGH)
+	_press("Edge smoothing")
+	_check("edge smoothing works by itself", get_viewport().msaa_3d == Viewport.MSAA_2X
+			and get_viewport().screen_space_aa == Viewport.SCREEN_SPACE_AA_DISABLED)
+	_press("Resolution")
+	_check("resolution is saved by itself", Quality.LINES[Quality.part_of(Quality.Level.HIGH, "lines")] == 900)
+	_press("Shadows")
+	_check("shadows change reach by themselves", sun.directional_shadow_max_distance == 190.0)
+	_press("Shadows")
+	_check("shadows can be off", not sun.shadow_enabled and _game.stage.forest.kit.shade_to == 0.0)
+	_check("detail distances stay as in the preset", _game.stage.forest.kit.mid_to == 135.0)
+	_check("a changed preset says so", _shows("High, changed"))
+	_press("Preset")
+	await _frames(2)
+	_check("another preset puts its own parts back", sun.shadow_enabled and Quality.title(_game.quality) == "Ultra"
+			and get_viewport().msaa_3d == Viewport.MSAA_4X and _value("Resolution") == "Full")
 	_press("Frame rate limit")
 	_press("Frame rate limit")
 	_check("frame rate limit works and is saved", Engine.max_fps == 45 and Settings.read("graphics", "max_fps", 0) == 45)
 	_press("Frame rate limit")
 	_press("Frame rate limit")
 	_check("frame rate limit can be turned off again", Engine.max_fps == 0 and Settings.read("graphics", "max_fps", -1) == 0)
-	_check("Medium draws the same number of lines in a window and in full screen",
-			roundi(Quality.render_scale(Quality.Level.MEDIUM, 900) * 900) == 600
-			and roundi(Quality.render_scale(Quality.Level.MEDIUM, 1080) * 1080) == 600)
-	_check("never draws more than the window shows", Quality.render_scale(Quality.Level.MEDIUM, 480) == 1.0
-			and Quality.render_scale(Quality.Level.HIGH, 720) == 1.0
-			and Quality.render_scale(Quality.Level.ULTRA, 1080) == 1.0)
+	_check("a resolution is the same in a window and in full screen",
+			roundi(Quality.render_scale(600, 900) * 900) == 600 and roundi(Quality.render_scale(600, 1080) * 1080) == 600)
+	_check("never draws more than the window shows", Quality.render_scale(600, 480) == 1.0
+			and Quality.render_scale(0, 1080) == 1.0)
+	_press("Preset")
+	await _frames(2)
+	_escape()
+	await _frames(2)
+	_check("Esc goes back to the options", menu.page == Menu.Page.OPTIONS)
 	_press("Codriver")
 	_check("codriver setting changes and is saved", Settings.read("codriver", "mode", -1) == _game.codriver.mode)
 	var sliders := menu._box.find_children("*", "HSlider", true, false)
@@ -149,6 +175,14 @@ func _press(words: String) -> void:
 			button.pressed.emit()
 			return
 	_check("there is a %s button" % words, false)
+
+
+## What a choice is set to, as shown.
+func _value(words: String) -> String:
+	for row: Button in _game.menu._box.find_children("*", "Button", true, false):
+		if row.text == words:
+			return row._value.text.trim_prefix("<  ").trim_suffix("  >")
+	return ""
 
 
 func _shows(words: String) -> bool:
