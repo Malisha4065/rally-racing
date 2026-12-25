@@ -11,6 +11,8 @@ uniform float roadside_to = 0.0; // Undergrowth beside the road reaches this far
 uniform float wind = 0.22;
 uniform float brightness = 1.0;
 uniform bool is_grass = false;
+uniform vec3 young_grass : source_color = vec3(0.303, 0.374, 0.158);
+uniform vec3 old_grass : source_color = vec3(0.450, 0.443, 0.259);
 
 varying float tint;
 
@@ -46,7 +48,7 @@ void fragment() {
 	}
 	vec3 color;
 	if (is_grass) {
-		vec3 fresh = mix(vec3(0.075, 0.115, 0.022), vec3(0.17, 0.165, 0.055), tint * 0.7 + COLOR.b * 0.3);
+		vec3 fresh = mix(young_grass, old_grass, tint * 0.7 + COLOR.b * 0.3);
 		color = fresh * mix(0.45, 1.35, UV.y);
 	} else {
 		vec4 texel = texture(atlas, UV);

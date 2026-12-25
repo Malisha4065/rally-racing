@@ -17,7 +17,7 @@ const SHOTS := {  ## name: [camera, target, field of view]
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
-	var sky := DaySky.new(150.0)
+	var sky := DaySky.new(StageDef.Biome.FOREST, 150.0)
 	add_child(sky)
 	sky.environment.ssao_enabled = true
 	get_viewport().msaa_3d = Viewport.MSAA_4X

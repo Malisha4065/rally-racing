@@ -105,6 +105,11 @@ func _around(x: float, z: float) -> Vector3:
 			_near_dunes[i] * a + _near_dunes[i + 1] * b + _near_dunes[j] * c + _near_dunes[j + 1] * d)
 
 
+## 1 where dunes reach the nearest part of the road, 0 elsewhere.
+func dunes_at(x: float, z: float) -> float:
+	return _around(x, z).z
+
+
 ## How much the ground rises here above the rolling plain. exact is the
 ## distance to the road where it is known, within about 30 m of it.
 func height(x: float, z: float, exact: float) -> float:

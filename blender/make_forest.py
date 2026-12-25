@@ -512,7 +512,7 @@ def frame_height(tree):
     return max(points[:, 2].max(), 2 * np.hypot(points[:, 0], points[:, 1]).max()) * 1.01
 
 
-def render_impostors(trees):
+def render_impostors(trees, name="impostors"):
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
     scene.cycles.samples = 12
@@ -550,7 +550,7 @@ def render_impostors(trees):
         sheet[:, i * 512:(i + 1) * 512] = pixels
         bpy.data.images.remove(image)
     os.remove(temporary)
-    save_image("impostors", sheet)
+    save_image(name, sheet)
     for obj in scene.objects:
         obj.hide_render = False
     bpy.data.objects.remove(camera)
@@ -598,4 +598,5 @@ def main():
     print("DONE")
 
 
-main()
+if __name__ == "__main__":
+    main()

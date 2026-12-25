@@ -1,8 +1,21 @@
 class_name ForestKit
 extends RefCounted
-## Loads the Blender plants and gives them their game materials.
+## Loads the Blender plants of a landscape and gives them their game materials.
 
-const TREES := ["spruce_a", "spruce_b", "pine_a", "pine_b"]
+## Four trees each. picture_room: how much wider than the reach of a tree its
+## distant picture is. match: makes the pictures look like the 3D trees.
+const COUNTRIES := {
+	StageDef.Biome.FOREST: {
+		"model": "forest", "atlas": "foliage", "pictures": "impostors", "stone": "rock",
+		"trees": ["spruce_a", "spruce_b", "pine_a", "pine_b"],
+		"picture_room": 2.0, "match": Vector3(0.70, 0.75, 1.22),
+	},
+	StageDef.Biome.DESERT: {
+		"model": "desert", "atlas": "desert_foliage", "pictures": "desert_impostors", "stone": "sandstone",
+		"trees": ["column_a", "column_b", "yucca_a", "yucca_b"],
+		"picture_room": 4.0, "match": Vector3(0.95, 0.95, 0.95),
+	},
+}
 
 var near_to := 26.0  ## Full-detail trees end here (metres).
 var far_to := 1300.0  ## Distant trees have faded out by here.
@@ -11,6 +24,7 @@ var mid_to := 135.0  ## Simpler trees end here, pictures take over.
 var shade_to := 120.0  ## Trees cast shadows up to here.
 var plants_to := 58.0  ## Undergrowth fades out by here,
 var roadside_to := 58.0  ## or by here when it grows beside the road.
+var trees: Array  ## Names of the four kinds of tree.
 var meshes := {}  ## Name -> Mesh with materials.
 var impostor: Mesh
 var tree_heights := PackedFloat32Array()  ## Impostor picture height per tree.
@@ -18,16 +32,28 @@ var tree_heights := PackedFloat32Array()  ## Impostor picture height per tree.
 var _materials := {}  ## Material -> which distance range it follows.
 
 
-func _init() -> void:
-	var scene: Node = load("res://assets/models/forest.glb").instantiate()
+func _init(biome := StageDef.Biome.FOREST) -> void:
+	var country: Dictionary = COUNTRIES[biome]
+	var is_desert := biome == StageDef.Biome.DESERT
+	trees = country.trees
+	var scene: Node = load("res://assets/models/%s.glb" % country.model).instantiate()
 	var rock := StandardMaterial3D.new()
-	rock.albedo_texture = load("res://assets/textures/rock_albedo.webp")
+	rock.albedo_texture = load("res://assets/textures/%s_albedo.webp" % country.stone)
 	rock.uv1_triplanar = true
 	rock.uv1_scale = Vector3.ONE * 0.6
 	rock.roughness = 0.9
+	if is_desert:
+		# Layers stay level across a boulder, whichever way it is turned.
+		rock.uv1_world_triplanar = true
+		rock.uv1_scale = Vector3.ONE * 0.3
+		rock.normal_enabled = true
+		rock.normal_texture = load("res://assets/textures/sandstone_surface.webp")
+		rock.vertex_color_use_as_albedo = false
 	var wood := StandardMaterial3D.new()
 	wood.albedo_color = Color(0.62, 0.45, 0.27)
 	wood.roughness = 0.85
+	if is_desert:
+		wood.albedo_color = Color(0.66, 0.57, 0.47)  # Bleached by the sun.
 	# Only ever drawn into the shadow map, so it needs no texture or shader.
 	var shade := StandardMaterial3D.new()
 	shade.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -43,8 +69,11 @@ func _init() -> void:
 				"foliage", "grass":
 					var is_grass: bool = part.mesh.surface_get_material(i).resource_name == "grass"
 					var leaves := _shader("foliage", role)
-					leaves.set_shader_parameter("atlas", load("res://assets/textures/foliage.png"))
+					leaves.set_shader_parameter("atlas", load("res://assets/textures/%s.png" % country.atlas))
 					leaves.set_shader_parameter("is_grass", is_grass)
+					if is_desert:
+						leaves.set_shader_parameter("young_grass", Color(0.62, 0.50, 0.29))
+						leaves.set_shader_parameter("old_grass", Color(0.72, 0.56, 0.36))
 					if role == "plants":
 						leaves.set_shader_parameter("fade_length", 18.0)
 						leaves.set_shader_parameter("wind", 0.3)
@@ -54,6 +83,11 @@ func _init() -> void:
 					bark.set_shader_parameter("bark_albedo", load("res://assets/textures/bark_albedo.webp"))
 					bark.set_shader_parameter("bark_surface", load("res://assets/textures/bark_surface.webp"))
 					mesh.surface_set_material(i, bark)
+				"skin":
+					var skin := _shader("cactus", role)
+					if role == "plants":
+						skin.set_shader_parameter("fade_length", 18.0)
+					mesh.surface_set_material(i, skin)
 				"shade":
 					mesh.surface_set_material(i, shade)
 				"rock":
@@ -65,13 +99,14 @@ func _init() -> void:
 			meshes[part.name.replace("_mid", "_leafy")] = _leafy(mesh)
 	scene.free()
 
-	for tree: String in TREES:
-		tree_heights.append(_picture_height(meshes[tree + "_near"]))
+	for tree: String in trees:
+		tree_heights.append(_picture_height(meshes[tree + "_near"], country.picture_room))
 	var quad := QuadMesh.new()
 	quad.size = Vector2(0.5, 1.0)
 	quad.center_offset = Vector3(0.0, 0.5, 0.0)
 	var pictures := _shader("impostor", "far")
-	pictures.set_shader_parameter("pictures", load("res://assets/textures/impostors.png"))
+	pictures.set_shader_parameter("pictures", load("res://assets/textures/%s.png" % country.pictures))
+	pictures.set_shader_parameter("match_color", country.match)
 	quad.material = pictures
 	impostor = quad
 	set_ranges(near_to, mid_to, plants_to, far_to)
@@ -87,15 +122,15 @@ func _leafy(mesh: ArrayMesh) -> Mesh:
 	return copy
 
 
-## Same rule as frame_height() in blender/make_forest.py.
-func _picture_height(mesh: Mesh) -> float:
+## Same rule as frame_height() in blender/make_forest.py and make_desert.py.
+func _picture_height(mesh: Mesh, room: float) -> float:
 	var top := 0.0
 	var reach := 0.0
 	for i in mesh.get_surface_count():
 		for vertex: Vector3 in mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
 			top = maxf(top, vertex.y)
 			reach = maxf(reach, Vector2(vertex.x, vertex.z).length())
-	return maxf(top, reach * 2.0) * 1.01
+	return maxf(top, reach * room) * 1.01
 
 
 func _shader(file: String, role: String) -> ShaderMaterial:

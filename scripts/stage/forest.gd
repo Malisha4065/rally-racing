@@ -85,7 +85,7 @@ class Block:
 			kinds[kind].visible = not chosen.is_empty()
 
 var path: StagePath
-var kit := ForestKit.new()
+var kit: ForestKit
 var hurry := false  ## While loading: ignore the per-frame limits.
 var view_distance := 1300.0
 
@@ -105,6 +105,7 @@ var _species := FastNoiseLite.new()
 
 func _init(stage_path: StagePath) -> void:
 	path = stage_path
+	kit = ForestKit.new(path.def.biome)
 	_groves.seed = path.def.seed_value + 20
 	_groves.frequency = 1.0 / 130.0
 	_species.seed = path.def.seed_value + 21
@@ -222,7 +223,7 @@ func _plan_tile(tile: Tile, key: Vector2i) -> void:
 		var grove := _groves.get_noise_2d(x, z)
 		var ground := path.ground(x, z)
 		var side := ground.y
-		if side < keep_out or path.def.biome != StageDef.Biome.FOREST:
+		if side < keep_out:
 			continue
 		var density := smoothstep(-0.42, -0.16, grove) * 0.86 + 0.04
 		density *= lerpf(0.45, 1.0, smoothstep(keep_out, keep_out + 6.0, side))
@@ -328,8 +329,13 @@ func _build_tile(tile: Tile) -> void:
 		tile.distant = _draw(tile.node, kit.impostor, tile.pictures, false)
 		tile.pictures = PackedFloat32Array()
 	for mesh: String in tile.props:
-		_draw(tile.node, kit.meshes[mesh], tile.props[mesh], true).visibility_range_end = 230.0
+		_draw(tile.node, kit.meshes[mesh], tile.props[mesh], true).visibility_range_end = _prop_range(mesh)
 	tile.props = {}
+
+
+## Metres from which a kind of rock or log is drawn.
+func _prop_range(_mesh: String) -> float:
+	return 230.0
 
 
 func _draw(parent: Node3D, mesh: Mesh, buffer: PackedFloat32Array, shadows: bool) -> MultiMeshInstance3D:
@@ -373,7 +379,7 @@ func _stream_blocks(shown: Dictionary, at: Vector2, reach: float, ahead: float, 
 		var block: Array = tile.blocks[posmod(key.x, BLOCKS) + posmod(key.y, BLOCKS) * BLOCKS]
 		for kind in 4:
 			if not block[kind].is_empty():
-				var trees := _draw(holder.node, kit.meshes[ForestKit.TREES[kind] + suffix], block[kind], false)
+				var trees := _draw(holder.node, kit.meshes[kit.trees[kind] + suffix], block[kind], false)
 				# The picked trees change, but where the block is does not.
 				trees.multimesh.custom_aabb = trees.multimesh.get_aabb()
 				holder.kinds.append(trees)
@@ -484,7 +490,7 @@ func _plan_plants(plants: Plants, key: Vector2i) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(Vector3i(key.x, key.y, path.def.seed_value + 5))
 	var buffers := {}
-	for mesh: String in ["grass_a", "grass_b", "fern", "shrub"]:
+	for mesh in _plant_names():
 		buffers[mesh] = []
 		for step in REACHES + 1:
 			buffers[mesh].append(PackedFloat32Array())
@@ -493,21 +499,15 @@ func _plan_plants(plants: Plants, key: Vector2i) -> void:
 		var x := plants.origin.x + (i % side_count + rng.randf()) * PLANT_SPACING
 		var z := plants.origin.y + (floorf(float(i) / side_count) + rng.randf()) * PLANT_SPACING
 		var pick := rng.randf()
-		# Grass likes the light beside the road, ferns the shade.
 		var side := path.locate(x, z).x
-		var light := 1.0 - smoothstep(6.0, 13.0, side)
-		var clump := _groves.get_noise_2d(x * 9.0, z * 9.0)
-		if side < path.def.half_width + 0.45 or path.def.biome != StageDef.Biome.FOREST:
+		if side < path.def.half_width + 0.45:
 			continue
-		var mesh := ""
 		var size := rng.randf_range(0.7, 1.3)
-		if pick < 0.10 + 0.62 * light + clump * 0.25:
-			mesh = "grass_b" if rng.randf() < 0.22 and side > path.def.half_width + 1.4 else "grass_a"
-			size *= lerpf(0.65, 1.1, smoothstep(3.4, 5.5, side))
-		elif side > path.def.half_width + 1.6 and pick > 0.955 - clump * 0.05:
-			mesh = "fern" if clump > 0.0 else "shrub"
+		var mesh := _choose_plant(rng, x, z, side, pick)
 		if mesh == "":
 			continue
+		if mesh.begins_with("grass"):
+			size *= lerpf(0.65, 1.1, smoothstep(3.4, 5.5, side))
 		var at := Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * size),
 				Vector3(x, path.ground(x, z).x - 0.02, z))
 		# Beside the road every plant has its own reach, most of them long.
@@ -530,6 +530,22 @@ func _plan_plants(plants: Plants, key: Vector2i) -> void:
 		if not all.is_empty():
 			plants.buffers[mesh] = all
 			plants.counts[mesh] = counts
+
+
+func _plant_names() -> Array[String]:
+	return ["grass_a", "grass_b", "fern", "shrub"]
+
+
+## What grows at a spot, or "". pick is random, from 0 to 1.
+func _choose_plant(rng: RandomNumberGenerator, x: float, z: float, side: float, pick: float) -> String:
+	# Grass likes the light beside the road, ferns the shade.
+	var light := 1.0 - smoothstep(6.0, 13.0, side)
+	var clump := _groves.get_noise_2d(x * 9.0, z * 9.0)
+	if pick < 0.10 + 0.62 * light + clump * 0.25:
+		return "grass_b" if rng.randf() < 0.22 and side > path.def.half_width + 1.4 else "grass_a"
+	if side > path.def.half_width + 1.6 and pick > 0.955 - clump * 0.05:
+		return "fern" if clump > 0.0 else "shrub"
+	return ""
 
 
 # --- Collision ----------------------------------------------------------------

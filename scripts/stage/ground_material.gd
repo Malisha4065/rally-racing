@@ -34,6 +34,18 @@ func _init(def: StageDef) -> void:
 					load("res://assets/textures/%s_%s.webp" % [layers[layer], map]))
 
 
+## Shade of cliffs and hills, for the ground beyond the real shadows.
+func set_shade(shade: SunShade) -> void:
+	set_shader_parameter("far_shade", shade.texture)
+	set_shader_parameter("shade_area", Vector4(shade.area.position.x, shade.area.position.y,
+			1.0 / shade.area.size.x, 1.0 / shade.area.size.y))
+
+
+## Metres to which the sun casts real shadows.
+func set_shadow_reach(metres: float) -> void:
+	set_shader_parameter("shadow_reach", metres)
+
+
 func _noise(seed_value: int, frequency: float, octaves: int, size: int) -> ImageTexture:
 	var noise := FastNoiseLite.new()
 	noise.seed = seed_value

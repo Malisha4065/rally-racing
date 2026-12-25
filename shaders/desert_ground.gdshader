@@ -13,6 +13,9 @@ uniform sampler2D loose_surface : filter_linear_mipmap_anisotropic, repeat_enabl
 uniform sampler2D packed_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D packed_surface : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float half_width = 3.6;
+uniform sampler2D far_shade : filter_linear, repeat_disable, hint_default_white;
+uniform vec4 shade_area = vec4(0.0, 0.0, 1.0, 1.0);
+uniform float shadow_reach = 120.0;
 
 varying vec3 world_pos;
 varying vec3 world_normal;
@@ -42,7 +45,10 @@ void fragment() {
 	vec4 color = vec4(0.0);
 	vec4 surface = vec4(0.5, 0.5, 0.92, 1.0);
 	if (on_road < 0.999) {
-		float steep = 1.0 - up.y;
+		// The flat of the triangle counts too, or sand would climb in points up
+		// the foot of a wall.
+		vec3 face = normalize(cross(dFdx(world_pos), dFdy(world_pos)));
+		float steep = max(1.0 - up.y, (1.0 - abs(face.y)) * 0.85);
 		float cliff = smoothstep(0.13, 0.26, steep + (small - 0.5) * 0.10);
 		if (cliff < 0.999) {
 			// Stony crust, with sand drifted over it.
@@ -61,11 +67,23 @@ void fragment() {
 			color.rgb *= 0.80 + 0.40 * mid;
 		}
 		if (cliff > 0.001) {
-			// Project along the steeper axis so cliffs are not smeared.
-			bool from_side = abs(up.x) > abs(up.z);
-			vec2 q = vec2(from_side ? world_pos.z : world_pos.x, -world_pos.y);
-			vec4 rock = texture(rock_albedo, q / 13.0);
-			vec4 fine = texture(rock_albedo, q / 3.7 + 0.31);
+			// Project from both sides, and blend where a wall turns a corner.
+			float turn = smoothstep(-0.16, 0.16, abs(up.x) - abs(up.z));
+			vec2 qx = vec2(world_pos.z, -world_pos.y);
+			vec2 qz = vec2(world_pos.x, -world_pos.y);
+			vec4 rock = vec4(0.0);
+			vec4 fine = vec4(0.0);
+			vec4 rock_bump = vec4(0.0);
+			if (turn > 0.001) {
+				rock += turn * texture(rock_albedo, qx / 13.0);
+				fine += turn * texture(rock_albedo, qx / 3.7 + 0.31);
+				rock_bump += turn * (is_close ? texture(rock_surface, qx / 3.7 + 0.31) : vec4(0.5, 0.5, 0.9, 1.0));
+			}
+			if (turn < 0.999) {
+				rock += (1.0 - turn) * texture(rock_albedo, qz / 13.0);
+				fine += (1.0 - turn) * texture(rock_albedo, qz / 3.7 + 0.31);
+				rock_bump += (1.0 - turn) * (is_close ? texture(rock_surface, qz / 3.7 + 0.31) : vec4(0.5, 0.5, 0.9, 1.0));
+			}
 			rock.rgb *= mix(vec3(1.0), fine.rgb * 2.6, 0.55 * (1.0 - smoothstep(60.0, 220.0, eye)));
 			// Layers that run level through every wall of the stage.
 			float layer = texture(noise_tex, vec2(world_pos.y / 58.0 + (broad - 0.5) * 0.10, 0.37)).r;
@@ -73,7 +91,7 @@ void fragment() {
 			rock.rgb *= 0.85 + 0.3 * mid;
 			color = mix(color, rock, cliff);
 			if (is_close) {
-				surface = mix(surface, texture(rock_surface, q / 3.7 + 0.31), cliff);
+				surface = mix(surface, rock_bump, cliff);
 			}
 		}
 	}
@@ -107,6 +125,11 @@ void fragment() {
 		surface = mix(surface, road_surface, cover);
 	}
 
+	float beyond = smoothstep(shadow_reach * 0.72, shadow_reach * 0.98, eye);
+	if (beyond > 0.0) {
+		float lit = texture(far_shade, (p - shade_area.xy) * shade_area.zw).r;
+		color.rgb *= mix(vec3(1.0), vec3(0.27, 0.30, 0.36), beyond * (1.0 - lit));
+	}
 	ALBEDO = color.rgb;
 	ROUGHNESS = surface.b;
 	AO = surface.a;

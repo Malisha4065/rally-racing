@@ -10,18 +10,21 @@ var path: StagePath
 var terrain: Terrain
 var road: Road
 var forest: Forest
+var ground: GroundMaterial
 var progress := 0.0  ## Metres along the road, including the run-up.
 
 
 func _init(stage_def: StageDef) -> void:
 	def = stage_def
 	path = StagePath.new(def)
-	var ground := GroundMaterial.new(def)
+	ground = GroundMaterial.new(def)
+	if def.biome == StageDef.Biome.DESERT:
+		ground.set_shade(SunShade.new(path, DaySky.to_desert_sun()))
 	terrain = Terrain.new(path, ground)
 	road = Road.new(path, ground)
 	add_child(terrain)
 	add_child(road)
-	forest = Forest.new(path)
+	forest = DesertScenery.new(path) if def.biome == StageDef.Biome.DESERT else Forest.new(path)
 	add_child(forest)
 	add_child(StageMarkers.new(path))
 	progress = path.start_distance()

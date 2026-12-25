@@ -41,7 +41,7 @@ var _near := {}  ## cell -> indices of road points in it and its neighbours
 var _hills := FastNoiseLite.new()
 var _detail := FastNoiseLite.new()
 var _rough := FastNoiseLite.new()
-var _relief: DesertRelief  ## Only on desert stages.
+var relief: DesertRelief  ## Only on desert stages.
 
 
 func _init(stage: StageDef) -> void:
@@ -67,7 +67,7 @@ func _init(stage: StageDef) -> void:
 		_reverse()
 	_index_points()
 	if def.biome == StageDef.Biome.DESERT:
-		_relief = DesertRelief.new(def, _flat, canyon, dunes, _wash_lines())
+		relief = DesertRelief.new(def, _flat, canyon, dunes, _wash_lines())
 
 
 func road_length() -> float:
@@ -424,6 +424,12 @@ func natural_height(x: float, z: float) -> float:
 	return _hills.get_noise_2d(x, z) * def.hill_height + _detail.get_noise_2d(x, z) * 1.3
 
 
+## Height of the land where there is no road.
+func landscape(x: float, z: float) -> float:
+	var height := natural_height(x, z)
+	return height + relief.cut(x, z) + relief.height(x, z, FAR) if relief else height
+
+
 ## Nearest road position as (distance from centreline, index along the road,
 ## signed offset to the right). Distance is FAR when no road is within 32 m.
 func locate(x: float, z: float) -> Vector3:
@@ -493,10 +499,10 @@ func value_at_height(distance: float) -> float:
 func ground(x: float, z: float) -> Vector2:
 	var natural := natural_height(x, z)
 	var place := locate(x, z)
-	if _relief:
-		natural += _relief.cut(x, z)
+	if relief:
+		natural += relief.cut(x, z)
 	if place.x > 31.0:
-		return Vector2(natural + _relief.height(x, z, FAR) if _relief else natural, place.x)
+		return Vector2(natural + relief.height(x, z, FAR) if relief else natural, place.x)
 	var road := _road_height(place)
 	# Between two legs of a hairpin, blend both so there is no cliff.
 	var other := _locate(Vector2(x, z), int(place.y))
@@ -508,7 +514,7 @@ func ground(x: float, z: float) -> Vector2:
 	var wild := smoothstep(edge, 31.0, place.x)
 	var ditch := (place.x - edge - 0.6) / 0.8
 	var height := lerpf(road, natural, wild) - 0.32 * exp(-ditch * ditch)
-	return Vector2(height + _relief.height(x, z, place.x) if _relief else height, place.x)
+	return Vector2(height + relief.height(x, z, place.x) if relief else height, place.x)
 
 
 ## Height of the drivable surface, including ruts and bumps.

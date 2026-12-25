@@ -1,17 +1,20 @@
 class_name DaySky
 extends Node3D
-## Photographed sky with a matching sun, shadows, haze and tone mapping.
+## Sky with a matching sun, shadows, haze and tone mapping. A photograph over
+## the forest, a drawn one over the desert.
 
 ## Where the sun is in partly_cloudy.hdr, from blender/find_sun.py.
 const SUN_ACROSS := 0.5996
 const SUN_HEIGHT := 37.8
+
+const DESERT_SUN := Vector3(-31.0, 118.0, 0.0)  ## Direction of its light, in degrees.
 
 var sun := DirectionalLight3D.new()
 var environment := Environment.new()
 
 
 ## turn: degrees to rotate the whole sky, which moves the sun around the stage.
-func _init(turn := 62.0) -> void:
+func _init(biome := StageDef.Biome.FOREST, turn := 62.0) -> void:
 	var azimuth := (SUN_ACROSS - 0.5) * 360.0 + turn
 	sun.rotation_degrees = Vector3(-SUN_HEIGHT, 180.0 - azimuth, 0.0)
 	sun.light_color = Color(1.0, 0.93, 0.82)
@@ -51,9 +54,40 @@ func _init(turn := 62.0) -> void:
 	environment.fog_sky_affect = 0.0
 	environment.fog_height = -35.0
 	environment.fog_height_density = 0.012
+	if biome == StageDef.Biome.DESERT:
+		_make_desert(sky)
 	var world := WorldEnvironment.new()
 	world.environment = environment
 	add_child(world)
+
+
+## Points from the ground to the desert sun.
+static func to_desert_sun() -> Vector3:
+	return Basis.from_euler(DESERT_SUN * PI / 180.0).z
+
+
+## A lower and warmer sun in a clear sky, with dust in the air.
+func _make_desert(sky: Sky) -> void:
+	sun.rotation_degrees = DESERT_SUN
+	sun.light_color = Color(1.0, 0.89, 0.72)
+	sun.light_energy = 3.3
+	var look := ShaderMaterial.new()
+	look.shader = load("res://shaders/desert_sky.gdshader")
+	var noise := FastNoiseLite.new()
+	noise.seed = 5
+	noise.frequency = 0.012
+	noise.fractal_octaves = 5
+	var image := noise.get_seamless_image(256, 256)
+	image.generate_mipmaps()
+	look.set_shader_parameter("noise_tex", ImageTexture.create_from_image(image))
+	sky.sky_material = look
+	environment.sky_rotation = Vector3.ZERO
+	environment.ambient_light_energy = 0.75
+	environment.fog_light_color = Color(0.80, 0.71, 0.63)
+	environment.fog_sun_scatter = 0.18
+	environment.fog_density = 0.00055
+	environment.fog_aerial_perspective = 0.3
+	environment.fog_height_density = 0.0
 
 
 func set_shadows(splits: int, reach: float) -> void:
