@@ -156,7 +156,8 @@ func is_ready_near(viewer: Vector3) -> bool:
 
 func _cells(at: Vector2, reach: float, size: float) -> Array[Vector2i]:
 	var result: Array[Vector2i] = []
-	var low := Vector2i(((at - Vector2.ONE * reach) / size).floor())
+	# Also the cells that only touch the edge of the reach, as _gap counts them in.
+	var low := Vector2i(((at - Vector2.ONE * reach) / size).ceil()) - Vector2i.ONE
 	var high := Vector2i(((at + Vector2.ONE * reach) / size).floor())
 	for x in range(low.x, high.x + 1):
 		for y in range(low.y, high.y + 1):

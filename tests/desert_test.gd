@@ -84,6 +84,16 @@ func _ready() -> void:
 			dark += int(hidden)
 			agree += int(hidden == (seen < 0.5))
 	_check("shade matches the cliffs (%d of %d, %d in shade)" % [agree, asked, dark], agree > asked * 0.88 and dark > asked * 0.05)
+	# Loading waits for every block in reach, so each has to be one that gets loaded.
+	var start := path.sample(path.start_distance())
+	var never := 0
+	for preset in Quality.PRESETS:
+		scenery.set_ranges(preset.near, preset.mid, preset.plants, preset.trees, preset.roadside)
+		for spot: Vector2 in [Vector2(start.x, start.z), Vector2.ZERO, Vector2(70, 70), Vector2(-70, 1286)]:
+			var loading := scenery._plant_cells(spot, 12.0)
+			for key in scenery._plant_cells(spot, 0.0):
+				never += int(not loading.has(key))
+	_check("loading ends at every quality (%d blocks never load)" % never, never == 0)
 	print("RESULT: ", "PASS" if _failures == 0 else "%d FAILED" % _failures)
 	get_tree().quit(_failures)
 
