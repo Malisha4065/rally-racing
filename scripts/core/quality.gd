@@ -6,8 +6,8 @@ enum Level { LOW, MEDIUM, HIGH, ULTRA }
 
 const NAMES := ["Low", "Medium", "High", "Ultra"]
 
-## Low and Medium suit a laptop with built-in graphics, High and Ultra need a
-## separate graphics card.
+## Low and Medium suit a laptop with built-in graphics, High a laptop with a
+## small graphics card of its own. Ultra needs a strong one.
 ## lines: height of the 3D picture before it is stretched to the window, 0 for
 ## the window's own. Fixed, so full screen costs little more than a window. near / mid / plants: metres where full trees,
 ## simple trees and undergrowth end. roadside: the same for undergrowth beside
@@ -17,8 +17,11 @@ const PRESETS: Array[Dictionary] = [
 		"shadow_size": 1024, "shadow_reach": 28.0, "soft": 0, "near": 8.0, "mid": 40.0, "plants": 26.0, "trees": 650.0},
 	{"lines": 600, "msaa": Viewport.MSAA_DISABLED, "ssao": false, "glow": false, "splits": 2,
 		"shadow_size": 2048, "shadow_reach": 60.0, "soft": 0, "near": 10.0, "mid": 60.0, "plants": 34.0, "roadside": 110.0, "trees": 900.0},
-	{"lines": 0, "msaa": Viewport.MSAA_2X, "ssao": true, "glow": true, "splits": 4,
-		"shadow_size": 4096, "shadow_reach": 120.0, "soft": 2, "near": 26.0, "mid": 135.0, "plants": 58.0, "roadside": 160.0, "trees": 1300.0},
+	# All the detail, without the extras that cost most on an MX330: 1080 lines
+	# took a third of the frame, SSAO a fifth and MSAA a sixth. A 4096 shadow map
+	# took 10 to 20 ms more than a 2048 one, however soft or split up.
+	{"lines": 720, "msaa": Viewport.MSAA_DISABLED, "ssao": false, "glow": true, "splits": 2,
+		"shadow_size": 2048, "shadow_reach": 120.0, "soft": 1, "near": 26.0, "mid": 135.0, "plants": 58.0, "roadside": 160.0, "trees": 1300.0},
 	{"lines": 0, "msaa": Viewport.MSAA_4X, "ssao": true, "glow": true, "splits": 4,
 		"shadow_size": 8192, "shadow_reach": 190.0, "soft": 3, "near": 42.0, "mid": 200.0, "plants": 78.0, "roadside": 240.0, "trees": 1600.0},
 ]
@@ -49,12 +52,12 @@ static func apply(level: Level, view: Viewport, sky: DaySky, terrain: Terrain, f
 	view.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 	fit_window(level, view)
 	view.msaa_3d = preset.msaa
-	view.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if level == Level.MEDIUM \
+	view.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if level in [Level.MEDIUM, Level.HIGH] \
 			else Viewport.SCREEN_SPACE_AA_DISABLED
 	sky.environment.ssao_enabled = preset.ssao
 	sky.environment.glow_enabled = preset.glow
 	sky.set_shadows(preset.splits, preset.shadow_reach)
-	# Shadows that soften with distance cost a lot, so keep them for High and up.
+	# Shadows that soften with distance are for Ultra only.
 	sky.sun.light_angular_distance = 0.5 if preset.soft >= 2 else 0.0
 	RenderingServer.directional_shadow_atlas_set_size(preset.shadow_size, true)
 	RenderingServer.directional_soft_shadow_filter_set_quality(preset.soft)

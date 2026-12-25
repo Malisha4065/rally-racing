@@ -67,7 +67,8 @@ func set_shadows(splits: int, reach: float) -> void:
 		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	else:
 		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-		sun.directional_shadow_split_1 = 0.22
+		# The first one ends 8 m away, fine enough to keep sun out of the cabin.
+		sun.directional_shadow_split_1 = 8.0 / reach
 	# Coarser shadow maps need more bias to avoid striping.
-	sun.shadow_bias = 0.05 if splits == 4 else 0.12
-	sun.shadow_normal_bias = 1.2 if splits == 4 else 2.2
+	sun.shadow_bias = 0.05 if splits > 1 else 0.12
+	sun.shadow_normal_bias = 1.2 if splits > 1 else 2.2

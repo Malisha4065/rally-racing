@@ -67,8 +67,9 @@ The codriver reads each corner before you reach it: a direction and a number.
 
 V cycles through Low, Medium (default), High and Ultra, and the choice is saved.
 Medium is meant for laptops with integrated graphics: about 50 frames per second
-in full screen on Intel Iris Xe. Low holds 60 on the same laptop. High and Ultra
-need a dedicated graphics card.
+in full screen on Intel Iris Xe. Low holds 60 on the same laptop. High shows far
+more forest and suits a small graphics card: 28 to 45 frames per second on a
+GeForce MX330. Ultra needs a strong graphics card.
 
 ## Rebuilding the models and sounds
 
