@@ -15,7 +15,8 @@ Everything here is free to share. Downloaded textures and sky are all
 | `sky/partly_cloudy.hdr` | [Kloofendal 38d Partly Cloudy](https://polyhaven.com/a/kloofendal_38d_partly_cloudy_puresky) |
 
 The Norrvik Skarn (`models/skarn.glb`, `textures/skarn_livery.webp`) is made for
-this game by `blender/make_skarn.py`. Its name and sponsors are fictional.
+this game by `blender/make_skarn.py`, and the Kordell Bastion (`models/bastion.glb`,
+`textures/bastion_*`) by `blender/make_bastion.py`. Names and sponsors are fictional.
 
 Trees, plants, rocks and logs (`models/forest.glb`, `textures/foliage.png`,
 `textures/impostors.png`) are made for this game by `blender/make_forest.py`.

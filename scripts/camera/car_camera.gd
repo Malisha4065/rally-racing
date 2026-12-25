@@ -5,11 +5,7 @@ extends Camera3D
 
 enum View { COCKPIT, BONNET, BUMPER, CHASE }
 
-const MOUNTS := {
-	View.COCKPIT: Vector3(-0.36, 1.135, 0.35),
-	View.BONNET: Vector3(0.0, 1.12, -0.75),
-	View.BUMPER: Vector3(0.0, 0.55, -2.15),
-}
+const EYES := Vector3(-0.36, 1.135, 0.35)  ## The driver's, in a cabin that is not raised.
 
 enum Look { OFF, STAYS, RETURNS }
 
@@ -36,6 +32,7 @@ var can_look := true  ## False while a menu is open.
 var ground_height := Callable()  ## (x, z) -> height, keeps the chase view above it.
 var car: Car
 var view := View.CHASE
+var _mounts := {}  ## View -> place on the car.
 var _heading := Vector3.FORWARD
 var _last_velocity := Vector3.ZERO
 var _push := Vector3.ZERO  ## Smoothed acceleration the driver feels.
@@ -48,6 +45,7 @@ var _still := 0.0  ## Seconds since the mouse moved.
 
 func _init(target: Car) -> void:
 	car = target
+	_mounts = {View.COCKPIT: EYES + car.spec.cabin, View.BONNET: car.spec.bonnet_view, View.BUMPER: car.spec.bumper_view}
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	near = 0.05
 	far = 6000.0
@@ -141,7 +139,7 @@ func _process(dt: float) -> void:
 	var body := car.get_global_transform_interpolated()
 	var speed := car.linear_velocity.length()
 	if view != View.CHASE:
-		var mount: Vector3 = MOUNTS[view]
+		var mount: Vector3 = _mounts[view]
 		var look := Basis.IDENTITY
 		fov = 68.0
 		if view == View.COCKPIT:
@@ -163,10 +161,10 @@ func _process(dt: float) -> void:
 		_heading = wanted
 	_heading = _heading.normalized()
 	fov = 62.0 + clampf(speed * 0.25, 0.0, 14.0)
-	var focus := body.origin + Vector3.UP * 1.15
+	var focus := body.origin + Vector3.UP * 1.15 * car.spec.view_scale
 	# The mouse swings the camera around the car.
 	var around := Basis(Vector3.UP, _turn.x) * Basis.looking_at(_heading) * Basis(Vector3.RIGHT, _turn.y)
-	var eye := focus + around * (Vector3(0.0, 1.0, 5.4) * _zoom)
+	var eye := focus + around * (Vector3(0.0, 1.0, 5.4) * _zoom * car.spec.view_scale)
 	if ground_height.is_valid():
 		eye.y = maxf(eye.y, ground_height.call(eye.x, eye.z) + ABOVE_GROUND)
 	global_position = eye

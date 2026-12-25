@@ -8,7 +8,7 @@ var _car: Car
 
 func _ready() -> void:
 	add_child(TestArea.new())
-	_car = Car.new()
+	_car = Car.new(CarSpec.find(OS.get_cmdline_user_args()[0] if OS.get_cmdline_user_args() else ""))
 	add_child(_car)
 	await _automatic()
 	await _sequential()

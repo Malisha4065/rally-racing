@@ -9,7 +9,7 @@ var _wall := StaticBody3D.new()
 
 func _ready() -> void:
 	add_child(TestArea.new())
-	_car = Car.new()
+	_car = Car.new(CarSpec.find(OS.get_cmdline_user_args()[0] if OS.get_cmdline_user_args() else ""))
 	add_child(_car)
 	_car.gearbox.set_mode(Gearbox.Mode.SEQUENTIAL)
 	var shape := CollisionShape3D.new()

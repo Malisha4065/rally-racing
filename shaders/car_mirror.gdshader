@@ -7,6 +7,10 @@ uniform vec3 trees_color : source_color = vec3(0.22, 0.27, 0.16);
 uniform vec3 road_color : source_color = vec3(0.52, 0.45, 0.37);
 // 0 = a forest road, 1 = open desert with hills on the horizon.
 uniform float open_country = 0.0;
+// Set for each car: which way the glass faces, and the rear screen it shows.
+uniform vec3 facing = vec3(-0.374, -0.100, 1.0);
+uniform vec3 screen = vec3(1.72, 1.02, 1.30); // How far back, bottom, top.
+uniform vec2 screen_half = vec2(0.60, 0.44); // Half its width at the bottom and top.
 uniform sampler2D detail_tex : filter_linear_mipmap, repeat_enable;
 
 varying vec3 spot;
@@ -19,17 +23,18 @@ void vertex() {
 
 void fragment() {
 	// The glass is turned towards the driver so that it shows the rear screen.
-	vec3 normal = normalize(vec3(-0.374, -0.100, 1.0));
+	vec3 normal = normalize(facing);
 	vec3 ray = reflect(normalize(spot - eye), normal);
 	vec3 seen = vec3(0.012);
-	float reach = (1.72 - spot.z) / max(ray.z, 0.05);
+	float reach = (screen.x - spot.z) / max(ray.z, 0.05);
 	vec3 hit = spot + ray * reach;
-	float high = (hit.y - 1.02) / 0.28;
-	float half_width = mix(0.60, 0.44, high);
-	float edge = min(min(high, 1.0 - high) * 0.28, half_width - abs(hit.x));
+	float tall = screen.z - screen.y;
+	float high = (hit.y - screen.y) / tall;
+	float half_width = mix(screen_half.x, screen_half.y, high);
+	float edge = min(min(high, 1.0 - high) * tall, half_width - abs(hit.x));
 	float open = smoothstep(0.0, 0.012, edge);
 	// Bars of the cage cross in front of the rear screen.
-	float bar = abs(abs(hit.x) - (0.52 - high * 0.1));
+	float bar = abs(abs(hit.x) - (screen_half.x - 0.08 - high * 0.1));
 	open *= smoothstep(0.018, 0.026, bar);
 	float slope = ray.y / max(length(ray.xz), 0.001);
 	// Trees open up into a gap of sky above the road.

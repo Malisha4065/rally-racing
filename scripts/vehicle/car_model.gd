@@ -5,6 +5,7 @@ extends Node3D
 const WHEEL_TURN := deg_to_rad(230.0)  ## Steering wheel angle at full lock.
 const WIPE_ANGLE := deg_to_rad(96.0)
 const WIPE_TIME := 1.15
+const WHEEL_PARTS := ["Wheel", "Brake"]  ## Copied to each corner.
 const FRESH_DIRT := 0.12  ## The drive to the start leaves a little dust.
 
 ## Materials: colour, roughness, metallic, kind (0 hard, 1 carbon, 2 suede,
@@ -32,6 +33,8 @@ const LOOKS := {
 	"cage": [Color(0.740, 0.750, 0.745), 0.42, 0.0, 0, 12.0, 0.12, 0.7],
 	"weld": [Color(0.46, 0.47, 0.48), 0.50, 0.3, 0, 40.0, 0.80, 0.0],
 	"rim": [Color(0.84, 0.84, 0.82), 0.34, 0.0, 0, 9.0, 0.08, 0.8],
+	"bronze": [Color(0.46, 0.36, 0.25), 0.40, 0.70, 0, 9.0, 0.08, 0.7],
+	"board": [Color(0.86, 0.30, 0.05), 0.55, 0.0, 3, 20.0, 0.30, 0.5],
 	"red": [Color(0.55, 0.022, 0.018), 0.45, 0.0, 0, 9.0, 0.06, 0.6],
 	"green": [Color(0.03, 0.36, 0.09), 0.45, 0.0, 0, 9.0, 0.0, 0.3],
 	"blue": [Color(0.03, 0.12, 0.50), 0.45, 0.0, 0, 9.0, 0.0, 0.3],
@@ -80,6 +83,7 @@ var _materials := {}
 var _screen := SubViewport.new()
 var _wipe_phase := 0.0
 var _shift_push := 0.0
+var _coils: Array[Node3D] = []
 
 
 func _init(target: Car) -> void:
@@ -93,7 +97,7 @@ func _init(target: Car) -> void:
 		var mesh: Mesh = part.mesh
 		for i in mesh.get_surface_count():
 			part.set_surface_override_material(i, _materials[mesh.surface_get_material(i).resource_name])
-		if part.name in ["Wheel", "Brake"]:
+		if String(part.name) in WHEEL_PARTS:
 			_parts[String(part.name)] = part
 			continue
 		part.transform = at
@@ -107,17 +111,19 @@ func _init(target: Car) -> void:
 			_parts[part].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_parts.Shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	_parts.Details.set_instance_shader_parameter("outside", 1.0)
-	for part: String in ["Wheel", "Brake"]:
+	for part: String in WHEEL_PARTS:
 		_parts[part].set_instance_shader_parameter("outside", 2.0)
+	for part: String in ["AxleFront", "AxleRear", "Coil"]:
+		if _parts.has(part):
+			_parts[part].set_instance_shader_parameter("outside", 2.0)
 	for part: String in ["Body", "Details", "Glass", "Cockpit", "Shadow"]:
 		_parts[part].set_instance_shader_parameter("can_dent", 1.0)
-	_add_shade(Vector3(0.0, 0.93, -0.66), Vector3(1.50, 0.03, 0.36))  # Dashboard
-	_add_shade(Vector3(0.0, 0.70, -0.52), Vector3(1.50, 0.42, 0.03))
-	for side: float in [-0.36, 0.36]:  # Seat backs
-		_add_shade(Vector3(side, 0.78, 0.54), Vector3(0.46, 0.80, 0.03))
+	for shade in car.spec.shades:
+		_add_shade(shade[0], shade[1])
 	car.damage.changed.connect(_show_damage)
 	for i in 4:
 		_add_wheel(car.wheels[i], i % 2 == 0)
+	_find_axles()
 	_parts.Wheel.free()
 	_parts.Brake.free()
 
@@ -166,9 +172,10 @@ func _make_materials() -> void:
 		material.set_shader_parameter("wear", LOOKS[look][6])
 		material.set_shader_parameter("detail_tex", detail)
 		material.set_shader_parameter("mud_tex", mud)
+		material.set_shader_parameter("dirt_height", car.spec.dirt_height)
 		if look == "labels":
 			material.set_shader_parameter("pictured", true)
-			material.set_shader_parameter("picture", load("res://assets/textures/car_labels.webp"))
+			material.set_shader_parameter("picture", load("res://assets/textures/%s.webp" % car.spec.labels))
 		if STRIPES.has(look):
 			material.set_shader_parameter("striped", true)
 			material.set_shader_parameter("second_color", STRIPES[look][0])
@@ -184,6 +191,7 @@ func _make_materials() -> void:
 	paint.set_shader_parameter("livery", load("res://assets/textures/%s_livery.webp" % car.spec.model))
 	paint.set_shader_parameter("mud_tex", mud)
 	paint.set_shader_parameter("detail_tex", detail)
+	paint.set_shader_parameter("dirt_height", car.spec.dirt_height)
 	paint.set_shader_parameter("panels", load("res://assets/textures/%s_panels.webp" % car.spec.model))
 	_materials.paint = paint
 	var glass := ShaderMaterial.new()
@@ -198,6 +206,9 @@ func _make_materials() -> void:
 	mirror = ShaderMaterial.new()
 	mirror.shader = load("res://shaders/car_mirror.gdshader")
 	mirror.set_shader_parameter("detail_tex", detail)
+	mirror.set_shader_parameter("facing", car.spec.mirror_facing)
+	mirror.set_shader_parameter("screen", car.spec.rear_screen)
+	mirror.set_shader_parameter("screen_half", car.spec.rear_screen_half)
 	_materials.mirror = mirror
 	var split := DashDisplay.DASH_HEIGHT / DashDisplay.SIZE.y
 	for look: String in ["screen", "trip"]:
@@ -212,11 +223,39 @@ func _add_wheel(wheel: Car.Wheel, is_left: bool) -> void:
 	wheel.visual = Node3D.new()
 	wheel.hub.add_child(wheel.visual)
 	add_child(wheel.hub)
-	for name_: String in ["Wheel", "Brake"]:
+	for name_: String in WHEEL_PARTS:
 		var copy: MeshInstance3D = _parts[name_].duplicate()
 		# The model faces right; turn it round for the left side.
 		copy.transform = Transform3D(Basis(Vector3.UP, PI if is_left else 0.0), Vector3.ZERO)
 		(wheel.visual if name_ == "Wheel" else wheel.hub).add_child(copy)
+
+
+## Cars with live axles show them, with a spring and damper at each corner.
+func _find_axles() -> void:
+	if not _parts.has("Coil"):
+		return
+	var first: MeshInstance3D = _parts.Coil
+	for i in 4:
+		var coil: MeshInstance3D = first if i == 1 else first.duplicate()
+		coil.position = Vector3(first.position.x * (-1.0 if i % 2 == 0 else 1.0), first.position.y, first.position.z * (1.0 if i < 2 else -1.0))
+		if i != 1:
+			add_child(coil)
+		_coils.append(coil)
+
+
+## Wheels move in physics steps, and what hangs on them has to follow.
+func _physics_process(_dt: float) -> void:
+	if _coils.is_empty():
+		return
+	for end in 2:
+		var left := car.wheels[end * 2].hub.position
+		var right := car.wheels[end * 2 + 1].hub.position
+		var axle: Node3D = _parts.AxleFront if end == 0 else _parts.AxleRear
+		axle.transform = Transform3D(Basis(Vector3.BACK, atan2(right.y - left.y, right.x - left.x)), (left + right) * 0.5)
+		for i in 2:
+			var coil := _coils[end * 2 + i]
+			var foot := lerpf(left.y, right.y, 0.5 + coil.position.x / car.spec.track)
+			coil.scale.y = clampf((coil.position.y - foot) / (coil.position.y - car.spec.wheel_radius), 0.3, 1.6)
 
 
 ## The dashboard is only drawn while someone is looking at it.

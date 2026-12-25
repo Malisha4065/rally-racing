@@ -23,6 +23,7 @@ LABELS = {
     "warning": (.42, .45, .58, .61), "power": (.60, .45, .76, .61), "pad": (.80, .45, .98, .61),
     "strip": (.42, .88, .98, .96), "patch_a": (.42, .624, .62, .708), "patch_b": (.64, .624, .84, .708), "patch_c": (.86, .650, .98, .688),
     "tyre": (.42, .72, .98, .80), "plate": (.42, .81, .72, .878),
+    "plate_tall": (.74, .81, .98, .874), "gauge_a": (.9, 0, 1, .1), "gauge_b": (.9, .1, 1, .2), "gauge_c": (.9, .2, 1, .3),
 }
 
 
@@ -66,7 +67,9 @@ def detail():
     image.save()
 
 
-def labels():
+def labels(name="car_labels.webp", wheel="NORRVIK", badge="NORRVIK SKARN  R40", club="NORTHERN GRAVEL CUP",
+           tyre=("KVISTA", "GRAVEL K4", "205/65 R15  94T"), plate="NRV 040", plate_tall=None, gauges=False):
+    """The defaults are the Norrvik Skarn's. Other cars get a sheet of their own."""
     s = Sheet("labels", {"black": (.010, .010, .011), "white": (.62, .62, .60), "grey": (.09, .09, .095), "orange": (.80, .20, .02),
                          "red": (.55, .02, .015), "yellow": (.85, .55, .02), "blue": (.02, .10, .45), "paper": (.70, .67, .58),
                          "ink": (.03, .04, .12), "rule": (.42, .50, .60), "rubber": (.0234, .0226, .0216), "worn": (.30, .30, .28)})
@@ -99,7 +102,7 @@ def labels():
     for x, y, word in ((-.045, .024, "PIT"), (.045, .024, "FLASH"), (-.045, -.022, "STAGE"), (.045, -.022, "WIPE"),
                        (-.016, -.026, "MAP"), (.016, -.026, "TRIP")):
         s.text(word, on_wheel(x, y - .0135), .0062 * k, "white", 0)
-    s.text("NORRVIK", on_wheel(0, .013), .0125 * k, "white")
+    s.text(wheel, on_wheel(0, .013), .0125 * k, "white")
     s.line([on_wheel(-.026, .003), on_wheel(.026, .003)], "orange", .003)
     # A page of pace notes in the codriver's hand.
     s.rect(0, .45, .4, .98, "paper")
@@ -110,7 +113,7 @@ def labels():
                                "don't cut R4", "long L5 > cr", "R3 short", "150 FINISH"]):
         s.text(words, (.045 + rng.uniform(0, .02), .934 - i * .036), .030, "red" if "!" in words else "ink", .32, "LEFT",
                rng.uniform(-.02, .02))
-    s.text("NORRVIK SKARN  R40", (.7, .34), .036, "white")
+    s.text(badge, (.7, .34), .036, "white")
     # Stickers: fire extinguisher and electrics cut-off.
     s.rect(.42, .45, .58, .61, "white")
     s.shape([(.5 + math.cos(a) * .070, .53 + math.sin(a) * .070) for a in np.linspace(0, math.tau, 40, False)], "red")
@@ -121,7 +124,7 @@ def labels():
     s.shape([(.69, .575), (.66, .525), (.678, .525), (.668, .485), (.70, .535), (.682, .535)], "red")
     s.rect(.80, .45, .98, .61, "orange")
     s.text("KVISTA", (.89, .53), .042, "white")
-    s.text("NORTHERN GRAVEL CUP", (.70, .92), .046, "white")
+    s.text(club, (.70, .92), .046, "white")
     s.rect(.42, .624, .62, .708, "white")
     s.text("KVISTA", (.52, .666), .052, "blue")
     s.rect(.64, .624, .84, .708, "orange")
@@ -129,13 +132,33 @@ def labels():
     s.rect(.86, .650, .98, .688, "white")
     s.text("TORSVIK", (.92, .669), .024, "black", 0)
     s.rect(.42, .72, .98, .80, "rubber")
-    s.text("KVISTA", (.56, .76), .072, "worn")
-    s.text("GRAVEL K4", (.82, .765), .044, "worn")
-    s.text("205/65 R15  94T", (.82, .732), .018, "worn", 0)
+    s.text(tyre[0], (.56, .76), .072, "worn")
+    s.text(tyre[1], (.82, .765), .044, "worn")
+    s.text(tyre[2], (.82, .732), .018, "worn", 0)
     s.rect(.42, .81, .72, .878, "white")
     s.rect(.42, .81, .45, .878, "blue")
-    s.text("NRV 040", (.585, .844), .062, "black", 0)
-    s.render(os.path.join(OUT, "car_labels.webp"), 1536, 88, 8)
+    s.text(plate, (.585, .844), .062, "black", 0)
+    if plate_tall:
+        # Two lines on a squarer plate, squashed to fit the sheet.
+        s.rect(.74, .81, .98, .874, "white")
+        for words, y in zip(plate_tall, (.859, .827)):
+            s.text(words, (.86, y), .030, "black", 0, stretch=1.9)
+    if gauges:
+        for i, (words, marks, angle) in enumerate((("OIL bar", ("0", "4", "8"), 20), ("WATER C", ("40", "80", "120"), -8), ("VOLTS", ("8", "12", "16"), 28))):
+            middle = (.95, .05 + .1 * i)
+
+            def around(a, r):
+                a = math.radians(90 - a)
+                return (middle[0] + math.cos(a) * r, middle[1] + math.sin(a) * r)
+            for a in range(-120, 121, 15):
+                s.line([around(a, .041 if a % 60 else .037), around(a, .046)], "white", .0016)
+            s.line([around(a, .0475) for a in range(80, 121, 8)], "red", .0022)
+            for word, a in zip(marks, (-120, 0, 120)):
+                s.text(word, around(a, .027), .0135, "white", 0)
+            s.text(words, (middle[0], middle[1] - .032), .0105, "grey", 0)
+            s.line([around(angle + 180, .010), around(angle, .040)], "orange", .0032)
+            s.shape([around(a, .0065) for a in range(0, 360, 20)], "worn")
+    s.render(os.path.join(OUT, name), 1536, 88, 8)
 
 
 if __name__ == "__main__":

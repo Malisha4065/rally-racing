@@ -93,11 +93,11 @@ func _update_automatic(throttle: float, brake: float, speed: float) -> Vector2:
 		return Vector2(throttle, brake)
 
 	# Hold gears longer when pushing, change early when cruising.
-	var up_at := lerpf(4200.0, spec.redline_rpm - 450.0, throttle)
-	var down_at := lerpf(3000.0, spec.redline_rpm * 0.76, maxf(throttle, brake))
+	var up_at := lerpf(spec.redline_rpm * 0.568, spec.redline_rpm - 450.0, throttle)
+	var down_at := lerpf(spec.redline_rpm * 0.405, spec.redline_rpm * 0.76, maxf(throttle, brake))
 	if gear == 0:
 		_drivetrain.request_gear(1)
-	elif gear < spec.gears.size() and _drivetrain.rpm() > up_at and _rpm_in(gear + 1) > 2600.0:
+	elif gear < spec.gears.size() and _drivetrain.rpm() > up_at and _rpm_in(gear + 1) > spec.redline_rpm * 0.351:
 		_drivetrain.request_gear(gear + 1)
 		_hold = 0.45
 	elif gear > 1 and _rpm_in(gear - 1) < down_at:

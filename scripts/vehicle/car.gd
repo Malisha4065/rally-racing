@@ -51,6 +51,9 @@ var held := false:
 var surface_lookup := func(_position: Vector3) -> int: return Surface.Type.GRAVEL
 
 var _sag := 0.0
+## What these tyres make of each Surface.Type.
+var _grip := PackedFloat32Array()
+var _drag := PackedFloat32Array()
 var _velocity_before := Vector3.ZERO
 var _cough := 0.0  ## Seconds left of a misfire.
 ## Pedals after the gearbox has interpreted them (swapped in auto reverse).
@@ -82,6 +85,9 @@ func _init(car_spec: CarSpec = null) -> void:
 	physics_material_override.friction = 0.35
 	physics_material_override.bounce = 0.05
 	_sag = spec.mass * 9.8 / 4.0 / spec.spring_rate
+	for type in Surface.DATA.size():
+		_grip.append(Surface.DATA[type].grip * spec.tyre_grip.get(type, 1.0))
+		_drag.append(Surface.DATA[type].drag * spec.tyre_drag.get(type, 1.0))
 
 	_add_hull(Vector3(size.x, size.y * 0.42, size.z), Vector3(0, size.y * 0.42, 0))
 	_add_hull(Vector3(size.x * 0.78, size.y * 0.4, size.z * 0.5), Vector3(0, size.y * 0.8, 0.2))
@@ -258,7 +264,7 @@ func _update_tyres(dt: float) -> void:
 			side_speed[i] = velocity.dot(sides[i])
 			# Tyres grip proportionally less as they are loaded harder.
 			var sensitivity := clampf(1.08 - 0.08 * wheel.load / rest_load, 0.7, 1.08)
-			grip[i] = Surface.DATA[wheel.surface].grip * sensitivity * wheel.load * damage.grip(i)
+			grip[i] = _grip[wheel.surface] * sensitivity * wheel.load * damage.grip(i)
 
 	for _n in SUBSTEPS:
 		var drive := drivetrain.step(h, _drive_pedal, spins)
@@ -288,7 +294,7 @@ func _update_tyres(dt: float) -> void:
 			var braking := _brake_pedal * spec.brake_torque * bias * 0.5
 			if not wheel.is_front:
 				braking += handbrake * spec.handbrake_torque * 0.5
-			braking += surface.drag * wheel.load * radius
+			braking += _drag[wheel.surface] * wheel.load * radius
 			# Implicit step: the tyre force is stiff at low speed, so divide by
 			# its slope to stay stable.
 			var damping: float = 1.0 + h * stiffness * radius / spec.wheel_inertia

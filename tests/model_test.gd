@@ -7,7 +7,7 @@ var _failures := 0
 
 func _ready() -> void:
 	add_child(TestArea.new())
-	var car := Car.new()
+	var car := Car.new(CarSpec.find(OS.get_cmdline_user_args()[0] if OS.get_cmdline_user_args() else ""))
 	add_child(car)
 	car.gearbox.set_mode(Gearbox.Mode.SEQUENTIAL)
 	car.place(Transform3D(Basis.IDENTITY, Vector3(0, 0.02, 0)))
@@ -21,14 +21,22 @@ func _ready() -> void:
 		if not model._parts.has(part):
 			_check("model has a " + part, false)
 	var size: AABB = model._parts.Body.get_aabb()
-	_check("body is %.2f m long, %.2f m wide over the arches" % [size.size.z, size.size.x],
-			absf(size.size.z - 4.05) < 0.15 and absf(size.size.x - 1.89) < 0.06)
+	var wanted: Vector2 = {"skarn": Vector2(4.05, 1.89), "bastion": Vector2(3.82, 1.75)}[car.spec.model]
+	_check("body is %.2f m long, %.2f m wide" % [size.size.z, size.size.x],
+			absf(size.size.z - wanted.x) < 0.15 and absf(size.size.x - wanted.y) < 0.06)
 	_check("nose points forward", model._parts.SteeringWheel.position.z < 0.0)
 	_check("driver sits on the left", model._parts.SteeringWheel.position.x < 0.0)
 
 	for i in 4:
 		var hub := car.wheels[i].hub.position
 		_check("wheel %d sits on the ground (hub at %.3f m)" % [i, hub.y], absf(hub.y - car.spec.wheel_radius) < 0.02)
+
+	if model._parts.has("AxleFront"):
+		var axle: Node3D = model._parts.AxleFront
+		var middle := (car.wheels[0].hub.position + car.wheels[1].hub.position) * 0.5
+		_check("front axle lies between its wheels", axle.position.distance_to(middle) < 0.01)
+		_check("four springs stand on the axles", model._coils.size() == 4
+				and model._coils.all(func(coil: Node3D) -> bool: return absf(coil.scale.y - 1.0) < 0.06))
 
 	# The mark at the top of the steering wheel should move left for a left turn.
 	car.steer = -0.3
@@ -99,7 +107,7 @@ func _check_hands(car: Car) -> void:
 		for arm in model.crew.arms:
 			worst_gap = maxf(worst_gap, absf(arm.shoulder.distance_to(arm.elbow) - CrewPose.UPPER))
 			worst_gap = maxf(worst_gap, absf(arm.elbow.distance_to(arm.wrist) - CrewPose.FORE))
-			var home := Vector3(-0.36 + CrewPose.SHOULDER.x * arm.side, CrewPose.SHOULDER.y, CrewPose.SHOULDER.z)
+			var home := Vector3(-0.36 + CrewPose.SHOULDER.x * arm.side, CrewPose.SHOULDER.y, CrewPose.SHOULDER.z) + car.spec.cabin
 			stretched = maxf(stretched, arm.shoulder.distance_to(home))
 	_check("hands take a fresh hold when winding lock to lock (%d%% of the time)" % (loose / 4.8), loose > 5 and loose < 240)
 	_check("one hand always holds the wheel", both_loose == 0)

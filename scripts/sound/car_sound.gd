@@ -16,7 +16,7 @@ var inside := false
 var windy := false  ## Open country: the wind is heard even when standing.
 var played := {}  ## Name -> times played, for tests.
 
-var _engine := EngineSound.new()
+var _engine: EngineSound
 var _loops := {}  ## Name -> AudioStreamPlayer
 var _final_whine := AudioStreamPlayer.new()
 var _shots := AudioStreamPlayer.new()
@@ -43,6 +43,7 @@ var _thump_wait := 0.0
 func _init(target: Car) -> void:
 	SoundBuses.set_up()
 	car = target
+	_engine = EngineSound.new(car.spec.engine_sound)
 	add_child(_engine)
 	for loop: String in LOOPS:
 		var player := _player(load(SOUND % loop), SoundBuses.ENGINE if loop in ["turbo", "whine"] else SoundBuses.CAR)

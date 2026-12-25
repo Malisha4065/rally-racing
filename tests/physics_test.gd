@@ -1,11 +1,21 @@
 extends Node3D
 ## Measures the car on the test area and fails if it leaves realistic ranges.
-## Run: godot --headless --fixed-fps 120 --path . res://tests/physics_test.tscn
+## Run: godot --headless --fixed-fps 120 --path . res://tests/physics_test.tscn -- [car]
+
+## What each car should manage: lowest and highest.
+const RANGES := {
+	"skarn": {"hundred": [2.8, 6.0], "top": [175.0, 215.0], "stop": [32.0, 62.0], "corner": [0.55, 1.35], "turn": [45.0, 220.0]},
+	"bastion": {"hundred": [4.5, 8.5], "top": [160.0, 195.0], "stop": [36.0, 70.0], "corner": [0.50, 1.15], "turn": [35.0, 220.0]},
+}
 
 var _failures := 0
+var _spec: CarSpec
 
 
 func _ready() -> void:
+	var args := OS.get_cmdline_user_args()
+	_spec = CarSpec.find(args[0] if args else "")
+	print(_spec.display_name)
 	for surface: int in [Surface.Type.GRAVEL, Surface.Type.TARMAC]:
 		await _measure(surface)
 	print("RESULT: ", "PASS" if _failures == 0 else "%d FAILED" % _failures)
@@ -14,9 +24,10 @@ func _ready() -> void:
 
 func _measure(surface: int) -> void:
 	print("-- ", Surface.DATA[surface].name)
+	var limits: Dictionary = RANGES[_spec.model]
 	var area := TestArea.new()
 	add_child(area)
-	var car := Car.new()
+	var car := Car.new(_spec)
 	car.surface_lookup = func(_p: Vector3) -> int: return surface
 	add_child(car)
 	car.gearbox.set_mode(Gearbox.Mode.SEQUENTIAL)
@@ -36,11 +47,11 @@ func _measure(surface: int) -> void:
 		top = maxf(top, speed)
 		if to_hundred == 0.0 and speed >= 100.0:
 			to_hundred = time
-		if car.drivetrain.rpm() > 6900 and car.drivetrain.gear < car.spec.gears.size() \
-				and speed / 3.6 / car.spec.wheel_radius * car.drivetrain.ratio(car.drivetrain.gear) * Drivetrain.RPM > 5200:
+		if car.drivetrain.rpm() > car.spec.redline_rpm - 500.0 and car.drivetrain.gear < car.spec.gears.size() \
+				and speed / 3.6 / car.spec.wheel_radius * car.drivetrain.ratio(car.drivetrain.gear) * Drivetrain.RPM > car.spec.redline_rpm * 0.7:
 			car.drivetrain.request_gear(car.drivetrain.gear + 1)
-	_check("0-100 km/h (s)", to_hundred, 2.8, 6.0)
-	_check("top speed (km/h)", top, 175.0, 215.0)
+	_check("0-100 km/h (s)", to_hundred, limits.hundred[0], limits.hundred[1])
+	_check("top speed (km/h)", top, limits.top[0], limits.top[1])
 	_check("drift from straight line (m)", absf(car.global_position.x), 0.0, 2.0)
 
 	# Brake from 100 km/h.
@@ -53,7 +64,7 @@ func _measure(surface: int) -> void:
 	while car.forward_speed() > 0.3 and time < 12.0:
 		await get_tree().physics_frame
 		time += 1.0 / 120.0
-	_check("braking 100-0 (m)", start.distance_to(car.global_position), 32.0, 62.0)
+	_check("braking 100-0 (m)", start.distance_to(car.global_position), limits.stop[0], limits.stop[1])
 
 	# Steady corner at moderate speed.
 	car.brake = 0.0
@@ -71,7 +82,7 @@ func _measure(surface: int) -> void:
 		if time > 7.0:
 			peak_g = maxf(peak_g, absf(car.angular_velocity.y * car.linear_velocity.length()) / 9.8)
 			max_drift = maxf(max_drift, absf(rad_to_deg(car.drift_angle())))
-	_check("cornering (g)", peak_g, 0.55, 1.35)
+	_check("cornering (g)", peak_g, limits.corner[0], limits.corner[1])
 	_check("drift angle in steady corner (deg)", max_drift, 0.0, 40.0)
 	_check("still upright", car.global_basis.y.y, 0.95, 1.0)
 
@@ -85,7 +96,7 @@ func _measure(surface: int) -> void:
 	car.steer = 0.7
 	car.handbrake = 1.0
 	await _wait(1.6)
-	_check("handbrake turn (deg)", absf(rad_to_deg(car.global_rotation.y)), 45.0, 220.0)
+	_check("handbrake turn (deg)", absf(rad_to_deg(car.global_rotation.y)), limits.turn[0], limits.turn[1])
 	car.queue_free()
 	area.queue_free()
 	await _wait(0.1)

@@ -1,6 +1,6 @@
 extends Node3D
 ## The autopilot drives part of the stage and must reach the end cleanly.
-## Run: godot --headless --fixed-fps 120 --path . res://tests/drive_test.tscn -- <from m> <to m> [stage id]
+## Run: godot --headless --fixed-fps 120 --path . res://tests/drive_test.tscn -- <from m> <to m> [stage id] [car]
 
 var _failures := 0
 var _stage: Stage
@@ -16,7 +16,7 @@ func _ready() -> void:
 	from += _stage.path.start_distance()
 	to += _stage.path.start_distance()
 	await _stage.load_around(from)
-	var car := Car.new()
+	var car := Car.new(CarSpec.find(args[3] if args.size() > 3 else ""))
 	car.process_mode = Node.PROCESS_MODE_PAUSABLE
 	car.surface_lookup = _stage.path.surface_at
 	add_child(car)
@@ -84,7 +84,7 @@ func _ready() -> void:
 	_check("never falls through the ground (%.2f m)" % deepest, deepest > -0.6)
 	_check("no damage from clean driving (%.2f)" % car.damage.total(), car.damage.total() < 0.15)
 	_check("codriver read %d notes in time (%d missed, late: %s)" % [calls[0], codriver.missed, late],
-			calls[0] > 10 and codriver.missed == 0 and late.is_empty())
+			calls[0] > (to - from) / 150.0 and codriver.missed == 0 and late.is_empty())
 	get_tree().paused = false
 	print("RESULT: ", "PASS" if _failures == 0 else "%d FAILED" % _failures)
 	get_tree().quit(_failures)

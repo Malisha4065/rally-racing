@@ -74,7 +74,7 @@ func tick(dt: float, throttle: float) -> void:
 		shift_timer -= dt
 		if shift_timer <= 0.0:
 			gear = _target_gear
-	var spool := clampf((rpm() - 1600.0) / 2000.0, 0.0, 1.0) * throttle
+	var spool := clampf((rpm() - 1600.0) / 2000.0, 0.0, 1.0) * throttle if spec.turbo_share > 0.0 else 0.0
 	var lag := spec.turbo_lag if spool > boost else spec.turbo_lag * 1.8
 	boost += (spool - boost) * (1.0 - exp(-dt / lag))
 

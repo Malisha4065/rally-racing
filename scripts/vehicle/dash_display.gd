@@ -54,12 +54,14 @@ func _draw() -> void:
 	# Rev bar.
 	var bar := Rect2(24, 54, 592, 44)
 	draw_rect(bar, Color(0.05, 0.06, 0.065))
-	var share := clampf(rpm / 8000.0, 0.0, 1.0)
+	# The bar ends at the next whole thousand above the red line.
+	var most := ceilf(redline / 1000.0 + 0.5) * 1000.0
+	var share := clampf(rpm / most, 0.0, 1.0)
 	draw_rect(Rect2(bar.position, Vector2(bar.size.x * share, bar.size.y)),
 			Color(1.0, 0.16, 0.08) if rpm > redline * 0.93 else COOL)
-	draw_rect(Rect2(bar.position.x + bar.size.x * redline / 8000.0, 54, 4, 44), Color(1, 0.1, 0.05))
-	for k in range(1, 8):
-		_text(str(k), Vector2(24 + 592 * k / 8.0, 124), 26, DIM, true)
+	draw_rect(Rect2(bar.position.x + bar.size.x * redline / most, 54, 4, 44), Color(1, 0.1, 0.05))
+	for k in range(1, int(most / 1000.0)):
+		_text(str(k), Vector2(24 + 592 * k * 1000.0 / most, 124), 26, DIM, true)
 
 	var gear := car.drivetrain.gear
 	_text("R" if gear < 0 else "N" if gear == 0 else str(gear), Vector2(320, 268), 168, AMBER, true)
@@ -71,7 +73,8 @@ func _draw() -> void:
 	draw_line(Vector2(24, 286), Vector2(616, 286), Color(0.15, 0.17, 0.18), 2.0)
 	var running := car.drivetrain.running
 	_text("OIL %d" % roundi(_oil), Vector2(88, 326), 35, COOL if _oil < 118 else Color.RED, true)
-	_text("BOOST %.1f" % (car.drivetrain.boost * 1.5), Vector2(302, 326), 35, COOL, true)
+	var second := "BOOST %.1f" % (car.drivetrain.boost * 1.5) if car.spec.turbo_share > 0.0 else "WATER %d" % roundi(_oil * 0.93)
+	_text(second, Vector2(302, 326), 35, COOL, true)
 	_text("RUN" if running else "STALL", Vector2(540, 326), 35, COOL if running else Color.RED, true)
 	_draw_trip()
 
@@ -84,7 +87,7 @@ func _draw_trip() -> void:
 	_text("%05.2f" % fmod(_trip / 1000.0, 100.0), Vector2(470, 500), 92, GREEN, true)
 	draw_line(Vector2(24, 542), Vector2(616, 542), Color(0.08, 0.22, 0.19), 2.0)
 	_text("TOP %d km/h" % roundi(_top), Vector2(190, 596), 44, GREEN, true)
-	_text("CAR 40", Vector2(510, 596), 44, GREEN, true)
+	_text("CAR " + car.spec.number, Vector2(510, 596), 44, GREEN, true)
 
 
 func _text(words: String, at: Vector2, font_size: int, color: Color, centred := false) -> void:

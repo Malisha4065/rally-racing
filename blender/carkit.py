@@ -142,6 +142,19 @@ class Part:
         return finish(self.name, mesh, location, axes, sharp)
 
 
+def letters(part, words, size, mat, at, stretch=1.0, depth=.014):
+    """Raised lettering, centred, facing local +Z."""
+    curve = bpy.data.curves.new("letters", "FONT")
+    curve.body, curve.size, curve.align_x, curve.align_y = words, size, "CENTER", "CENTER"
+    curve.extrude, curve.offset, curve.resolution_u = depth / 2, size * .022, 4
+    curve.bevel_depth, curve.bevel_resolution = size * .012, 1
+    obj = bpy.data.objects.new("letters", curve)
+    bpy.context.scene.collection.objects.link(obj)
+    mesh = evaluated_mesh(obj)
+    part.add([(v.co.x * stretch, v.co.y, v.co.z) for v in mesh.vertices], [p.vertices[:] for p in mesh.polygons], mat, at=at)
+    bpy.data.objects.remove(obj)
+
+
 def bend(points, radius=.06, steps=5):
     """Rounds the corners of a path, like bent tube."""
     points = [Vector(p) for p in points]
@@ -214,8 +227,11 @@ def bake_occlusion(objects, occluders, rays=36, reach=1.3, ground=True):
         mesh.color_attributes.active_color = layer
 
 
-def mark_edges(obj, reach=.12, cuts=2):
-    """Stores each vertex's distance to the rim of its pane, for the black border."""
+def mark_edges(obj, reach=.12, cuts=2, step=None):
+    """Stores each vertex's distance to the rim of its pane, for the black border.
+
+    Rims with points further apart than step get more, which keeps their corners tighter.
+    """
     mesh = obj.data
     bm = bmesh.new()
     bm.from_mesh(mesh)
@@ -234,6 +250,8 @@ def mark_edges(obj, reach=.12, cuts=2):
             loop.append(here.co.copy())
             left.discard(here)
             last, here = here, next(v for v in ahead[here] if v is not last)
+        if step:
+            loop = [p.lerp(q, k / n) for p, q in zip(loop, loop[1:] + loop[:1]) for n in [max(1, round((q - p).length / step))] for k in range(n)]
         for _ in range(4):
             loop = [p * (1 - t) + q * t for p, q in zip(loop, loop[1:] + loop[:1]) for t in (.25, .75)]
         loop = loop[::4]

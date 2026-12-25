@@ -9,6 +9,7 @@ uniform sampler2D detail_tex : filter_linear_mipmap, repeat_enable;
 uniform sampler2D mud_tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform vec3 mud_color : source_color = vec3(0.56, 0.46, 0.36);
 uniform float dirt = 0.0;
+uniform float dirt_height = 0.95;
 
 varying vec3 spot;
 varying float crushed;
@@ -46,7 +47,7 @@ void fragment() {
 		float grain = texture(mud_tex, p * 0.9).a * 0.6 + texture(mud_tex, p * 0.23).a * 0.4;
 		grain = clamp((grain - 0.45) * 2.0 + (texture(detail_tex, p * 0.55).b - 0.5) * 2.4 + (texture(detail_tex, p * 2.7).b - 0.5) * 1.4 + 0.5, 0.0, 1.0);
 		// Thickest low down and behind each wheel.
-		float low = 1.0 - smoothstep(0.15, 0.95, spot.y);
+		float low = 1.0 - smoothstep(0.15, dirt_height, spot.y);
 		float behind = max(1.0 - abs(spot.z + 0.55) * 1.6, 1.0 - abs(spot.z - 1.85) * 2.2);
 		float tail = smoothstep(1.7, 2.05, spot.z) * 0.6;
 		float cover = low * 0.85 + max(behind, 0.0) * low * 0.7 + tail;

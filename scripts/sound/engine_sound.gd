@@ -4,22 +4,27 @@ extends AudioStreamPlayer
 ## All loops hold the same number of engine cycles, so they stay in step.
 
 const BANDS := [1000.0, 1700.0, 2600.0, 3600.0, 4700.0, 5800.0, 6800.0, 7800.0]
+const V8_BANDS := [800.0, 1400.0, 2200.0, 3100.0, 4100.0, 5200.0, 6300.0]
 const MECH_BANDS := [1500.0, 4000.0, 7000.0]
 const SAMPLES_PER_CYCLE := 1024.0
 const RATE := 32000.0
 const SILENT := -60.0
 
+var bands := BANDS
+
 var _mix := AudioStreamSynchronized.new()
 
 
-func _init() -> void:
+## sound: the start of the file names in assets/sound.
+func _init(sound := "engine") -> void:
 	bus = SoundBuses.ENGINE
-	_mix.stream_count = BANDS.size() * 2 + MECH_BANDS.size()
-	for i in BANDS.size():
-		_mix.set_sync_stream(i, load("res://assets/sound/engine_on_%d.wav" % i))
-		_mix.set_sync_stream(BANDS.size() + i, load("res://assets/sound/engine_off_%d.wav" % i))
+	bands = V8_BANDS if sound == "v8" else BANDS
+	_mix.stream_count = bands.size() * 2 + MECH_BANDS.size()
+	for i in bands.size():
+		_mix.set_sync_stream(i, load("res://assets/sound/%s_on_%d.wav" % [sound, i]))
+		_mix.set_sync_stream(bands.size() + i, load("res://assets/sound/%s_off_%d.wav" % [sound, i]))
 	for i in MECH_BANDS.size():
-		_mix.set_sync_stream(BANDS.size() * 2 + i, load("res://assets/sound/engine_mech_%d.wav" % i))
+		_mix.set_sync_stream(bands.size() * 2 + i, load("res://assets/sound/engine_mech_%d.wav" % i))
 	stream = _mix
 	set_engine(1000.0, 0.0, 0.0, 0.0)
 
@@ -31,12 +36,12 @@ func set_engine(rpm: float, effort: float, exhaust: float, mechanical: float) ->
 	pitch_scale = maxf(rpm, 60.0) / 120.0 * SAMPLES_PER_CYCLE / RATE
 	var on := sin(effort * PI * 0.5) * exhaust
 	var off := cos(effort * PI * 0.5) * exhaust
-	for i in BANDS.size():
-		var share := _share(BANDS, i, rpm)
+	for i in bands.size():
+		var share := _share(bands, i, rpm)
 		_set_level(i, share * on)
-		_set_level(BANDS.size() + i, share * off)
+		_set_level(bands.size() + i, share * off)
 	for i in MECH_BANDS.size():
-		_set_level(BANDS.size() * 2 + i, _share(MECH_BANDS, i, rpm) * mechanical)
+		_set_level(bands.size() * 2 + i, _share(MECH_BANDS, i, rpm) * mechanical)
 
 
 func _set_level(index: int, amount: float) -> void:
@@ -44,10 +49,10 @@ func _set_level(index: int, amount: float) -> void:
 
 
 ## How much of one band to use, fading into its neighbours.
-static func _share(bands: Array, i: int, rpm: float) -> float:
-	var x := clampf(rpm, bands[0], bands[-1])
-	if x < bands[i]:
-		return 0.0 if i == 0 or x <= bands[i - 1] else sin(inverse_lerp(bands[i - 1], bands[i], x) * PI * 0.5)
-	if i == bands.size() - 1:
+static func _share(marks: Array, i: int, rpm: float) -> float:
+	var x := clampf(rpm, marks[0], marks[-1])
+	if x < marks[i]:
+		return 0.0 if i == 0 or x <= marks[i - 1] else sin(inverse_lerp(marks[i - 1], marks[i], x) * PI * 0.5)
+	if i == marks.size() - 1:
 		return 1.0
-	return 0.0 if x >= bands[i + 1] else cos(inverse_lerp(bands[i], bands[i + 1], x) * PI * 0.5)
+	return 0.0 if x >= marks[i + 1] else cos(inverse_lerp(marks[i], marks[i + 1], x) * PI * 0.5)

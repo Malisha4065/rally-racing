@@ -10,6 +10,7 @@ const RESET_WAIT := 1.0  ## Seconds between resets.
 var autostart := false
 
 var stage_def: StageDef  ## Tests may set one first. Otherwise the last one chosen.
+var car_spec: CarSpec  ## The same for the car.
 var stage: Stage
 var car: Car
 var camera: CarCamera
@@ -32,6 +33,8 @@ var _off_time := 0.0
 func _ready() -> void:
 	if stage_def == null:
 		stage_def = StageDef.new() if autostart else StageDef.find(Settings.read("game", "stage", ""))
+	if car_spec == null:
+		car_spec = CarSpec.new() if autostart else CarSpec.find(Settings.read("game", "car", ""))
 	apply_window()
 	apply_frame_limit()
 	menu = Menu.new(self)
@@ -57,16 +60,28 @@ func _ready() -> void:
 	await _build()
 
 
-## Drives somewhere else from now on. Everything but the menu is made anew.
+## Drives somewhere else from now on.
 func change_stage(def: StageDef) -> void:
-	if not is_loaded:
-		return
-	Settings.write("game", "stage", def.id)
-	if def.id == stage_def.id:
+	if is_loaded:
+		Settings.write("game", "stage", def.id)
+		await _change(def, car_spec)
+
+
+## Drives another car from now on.
+func change_car(spec: CarSpec) -> void:
+	if is_loaded:
+		Settings.write("game", "car", spec.model)
+		await _change(stage_def, spec)
+
+
+## Everything but the menu is made anew.
+func _change(def: StageDef, spec: CarSpec) -> void:
+	if def.id == stage_def.id and spec.model == car_spec.model:
 		menu.open(Menu.Page.MAIN)
 		return
 	is_loaded = false
 	stage_def = def
+	car_spec = spec
 	menu.open(Menu.Page.LOADING)
 	# Let the loading page appear before the work starts.
 	await get_tree().process_frame
@@ -85,7 +100,7 @@ func _build() -> void:
 	stage = Stage.new(stage_def)
 	add_child(stage)
 	set_quality(quality)
-	car = Car.new()
+	car = Car.new(car_spec)
 	car.surface_lookup = stage.path.surface_at
 	car.freeze = true
 	car.damage.mode = Settings.read("game", "damage", Damage.Mode.FULL)
@@ -223,8 +238,9 @@ func _move_menu_camera(dt: float) -> void:
 	_menu_time += dt
 	var turn := deg_to_rad(28.0 + 16.0 * sin(_menu_time * 0.13))
 	var at := car.get_global_transform_interpolated()
-	var focus := at * Vector3(-0.9, 0.75, -0.6)
-	_menu_camera.global_position = at * Vector3(sin(turn) * -6.0, 1.45 + 0.25 * sin(_menu_time * 0.09), -cos(turn) * 6.0)
+	var size := car.spec.view_scale
+	var focus := at * (Vector3(-0.9, 0.75, -0.6) * size)
+	_menu_camera.global_position = at * (Vector3(sin(turn) * -6.0, 1.45 + 0.25 * sin(_menu_time * 0.09), -cos(turn) * 6.0) * size)
 	_menu_camera.look_at(focus)
 
 

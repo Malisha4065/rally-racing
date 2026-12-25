@@ -9,7 +9,7 @@ var _sound: CarSound
 
 func _ready() -> void:
 	add_child(TestArea.new())
-	_car = Car.new()
+	_car = Car.new(CarSpec.find(OS.get_cmdline_user_args()[0] if OS.get_cmdline_user_args() else ""))
 	add_child(_car)
 	_sound = CarSound.new(_car)
 	add_child(_sound)
@@ -37,13 +37,15 @@ func _ready() -> void:
 	var uneven := 0.0
 	for rpm in range(900, 8000, 50):
 		var power := 0.0
-		for i in EngineSound.BANDS.size():
-			power += pow(EngineSound._share(EngineSound.BANDS, i, rpm), 2.0)
+		for i in engine.bands.size():
+			power += pow(EngineSound._share(engine.bands, i, rpm), 2.0)
 		uneven = maxf(uneven, absf(power - 1.0))
 	_check("engine loops blend evenly", uneven < 0.01)
 
 	_check("idles without any knocks", _count("thump") == 0 and _count("crash") == 0 and _count("pop") == 0)
 	var idle_pitch := engine.pitch_scale
+	var off := engine.bands.size()  # The off-throttle loops follow the others.
+	var has_turbo := _car.spec.turbo_share > 0.0
 	_check("road is silent at a standstill", _sound._loops.gravel_roll.volume_linear < 0.02)
 
 	_car.throttle = 1.0
@@ -52,10 +54,10 @@ func _ready() -> void:
 		await _wait(0.1)
 		top_pitch = maxf(top_pitch, engine.pitch_scale)
 	_check("engine note rises with the revs (%.2f to %.2f)" % [idle_pitch, top_pitch], top_pitch > idle_pitch * 4.0)
-	_check("on-throttle sound is used", _loudest(0) > _loudest(8) + 12.0)
+	_check("on-throttle sound is used", _loudest(0) > _loudest(off) + 12.0)
 	await _wait(2.5)
 	_check("gear shifts click (%d)" % _count("shift"), _count("shift") >= 2)
-	_check("turbo whistles", _sound._loops.turbo.volume_linear > 0.05)
+	_check("turbo whistles, if there is one", (_sound._loops.turbo.volume_linear > 0.05) == has_turbo)
 	_check("stones hit the floor (%d)" % _count("stone"), _count("stone") > 5)
 	_check("road gets louder with speed", _sound._loops.gravel_roll.volume_linear > 0.3)
 
@@ -63,9 +65,9 @@ func _ready() -> void:
 	var blows := _count("blowoff")
 	_car.throttle = 0.0
 	await _wait(1.2)
-	_check("lifting off dumps the turbo", _count("blowoff") > blows)
+	_check("lifting off dumps the turbo, if there is one", (_count("blowoff") > blows) == has_turbo)
 	_check("lifting off pops the exhaust (%d)" % (_count("pop") - pops), _count("pop") > pops)
-	_check("off-throttle sound is used", _loudest(8) > _loudest(0) + 12.0)
+	_check("off-throttle sound is used", _loudest(off) > _loudest(0) + 12.0)
 	_check("normal driving is not a crash", _count("crash") == 0)
 
 	_car.steer = 0.8
@@ -104,7 +106,7 @@ func _ready() -> void:
 	_car.clutch = 1.0
 	_car.brake = 1.0
 	await _wait(3.0)
-	_check("a stalled engine goes quiet (%.0f dB)" % _loudest(8), _loudest(8) < -25.0 and _loudest(0) < -25.0)
+	_check("a stalled engine goes quiet (%.0f dB)" % _loudest(off), _loudest(off) < -25.0 and _loudest(0) < -25.0)
 	_car.gearbox.start_engine()
 	await _wait(0.1)
 	_check("the starter is heard", _count("starter") == 1)
@@ -124,7 +126,7 @@ func _count(shot: String) -> int:
 ## Loudest of the eight engine loops starting at an index, in dB.
 func _loudest(first: int) -> float:
 	var best := -INF
-	for i in range(first, first + 8):
+	for i in range(first, first + _sound._engine.bands.size()):
 		best = maxf(best, _sound._engine._mix.get_sync_stream_volume(i))
 	return best
 

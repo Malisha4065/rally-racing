@@ -11,7 +11,7 @@ const REACH := deg_to_rad(112.0)  ## Furthest a hand rides round with the rim.
 const REGRIP_TIME := 0.20
 const TRAVEL_TIME := 0.16  ## From the wheel to a lever.
 const LEVER_TIME := 0.42
-const SHOULDER := Vector3(0.185, 0.885, 0.385)  ## Beside the driver's middle.
+const SHOULDER := Vector3(0.185, 0.885, 0.385)  ## Beside the driver's middle, in a cabin that is not raised.
 const UPPER := 0.31
 const FORE := 0.275
 const WRIST := Vector3(0.024, -0.004, 0.128)  ## In the right hand's own space.
@@ -166,7 +166,8 @@ func _hold_rim(arm: Arm, turn: float, dt: float) -> void:
 
 
 func _shoulder(arm: Arm) -> Vector3:
-	return Vector3(_middle + SHOULDER.x * arm.side, SHOULDER.y, SHOULDER.z)
+	var cabin := _car.spec.cabin
+	return Vector3(_middle + SHOULDER.x * arm.side, SHOULDER.y + cabin.y, SHOULDER.z + cabin.z)
 
 
 ## Hand closed round the rim, rolled so that the wrist leads back to the shoulder.

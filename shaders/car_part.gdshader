@@ -24,6 +24,7 @@ uniform sampler2D detail_tex : filter_linear_mipmap, repeat_enable; // R grain, 
 uniform sampler2D mud_tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform vec3 mud_color : source_color = vec3(0.56, 0.46, 0.36);
 uniform float dirt = 0.0;
+uniform float dirt_height = 0.95;
 instance uniform float outside = 0.0; // 0 cabin, 1 bodywork, 2 wheels
 
 varying vec3 spot;
@@ -144,7 +145,7 @@ void fragment() {
 	float occlusion = COLOR.r;
 	if (outside > 0.5 && dirt > 0.0) {
 		float lump = texture(mud_tex, p * 1.7).a;
-		float cover = outside > 1.5 ? 0.85 : 1.0 - smoothstep(0.15, 0.8, spot.y);
+		float cover = outside > 1.5 ? 0.85 : 1.0 - smoothstep(0.15, dirt_height - 0.15, spot.y);
 		float mud = (1.0 - hole) * smoothstep(0.55, 1.0, cover * dirt * 1.2 + (lump - 0.5) * 0.7 + (1.0 - occlusion) * 0.25 * dirt);
 		mud = max(mud, dirt * 0.22 * cover * (1.0 - hole));
 		base = mix(base, mud_color * (0.65 + 0.4 * lump), mud);
