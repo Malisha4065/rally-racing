@@ -14,5 +14,8 @@ Everything here is free to share. Downloaded assets are all
 | `textures/bark_*` | [Pine Bark](https://polyhaven.com/a/pine_bark) |
 | `sky/partly_cloudy.hdr` | [Kloofendal 38d Partly Cloudy](https://polyhaven.com/a/kloofendal_38d_partly_cloudy_puresky) |
 
+The Norrvik Skarn (`models/skarn.glb`, `textures/skarn_livery.webp`) is made for
+this game by `blender/make_skarn.py`. Its name and sponsors are fictional.
+
 Trees, plants, rocks and logs (`models/forest.glb`, `textures/foliage.png`,
 `textures/impostors.png`) are made for this game by `blender/make_forest.py`.
