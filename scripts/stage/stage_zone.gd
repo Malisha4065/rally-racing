@@ -23,6 +23,8 @@ var right := 0.0
 var slope_width := 170.0
 var ice_spacing := 0.0  ## Metres between patches of ice, 0 for none.
 var thaw := 0.0  ## Share of the road where the snow has melted.
+var snowfall := 0.45  ## 0 for none, 1 for thick,
+var wind := 0.1  ## and how hard the wind drives it.
 var banks := 0.8  ## Height in metres of the snow ploughed to the sides.
 
 

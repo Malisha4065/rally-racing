@@ -3,7 +3,7 @@
 A desktop rally game made with Godot 4.8, with models made in Blender.
 All cars, brands and sponsors are fictional.
 
-**Status:** early development. Two complete stages are playable, one in a forest and one in a desert. A winter mountain pass is being built.
+**Status:** early development. Three stages are playable: a forest, a desert and a snowy mountain pass.
 
 ## Run it
 
@@ -43,9 +43,16 @@ keeps a best time for each.
 |---|---|---|---|
 | Hollow Pines | Pine forest | 10 km | Narrow gravel, tight bends, trees close by |
 | Sunfall Basin | Canyon desert | 12 km | Flat-out plains, a canyon, a sea of sand, dry riverbeds, a narrow pass |
-| Varnholt Pass (being built) | Winter mountain | 12 km | A 300 m climb over ten hairpins, a summit road above a long drop, a fast descent. The route is ready, the snow comes next |
+| Varnholt Pass | Winter mountain | 12 km | Snowbanks beside a frozen lake, a 300 m climb over ten hairpins, a windy summit above a long drop, a snow gallery, an icy descent into a village |
 
 Sand grips less than gravel and slows the car, most of all beside the track.
+
+Both cars wear studded tyres on the pass. Wet tarmac grips best there, packed
+snow less, and dark, shiny ice very little. The banks beside the
+road are soft: brushing one slows the car, and leaning on it can help it round.
+The codriver has no words for ice or the gallery yet, so the voice says "caution" and
+the card on screen shows which it is. How much snow falls depends on the
+graphics quality.
 
 ## Cars
 
@@ -120,6 +127,10 @@ A steady lower rate keeps a laptop cooler, so it slows down less on a long stage
 flatpak run org.blender.Blender -b --factory-startup -P "$PWD/blender/make_forest.py"
 flatpak run org.blender.Blender -b --factory-startup -P "$PWD/blender/make_desert_textures.py"
 flatpak run org.blender.Blender -b --factory-startup -P "$PWD/blender/make_desert.py"
+flatpak run org.blender.Blender -b --factory-startup -P "$PWD/blender/make_winter_textures.py"
+flatpak run org.blender.Blender -b --factory-startup -P "$PWD/blender/make_winter.py"
+flatpak run org.blender.Blender -b --factory-startup -P "$PWD/blender/make_village_textures.py"
+flatpak run org.blender.Blender -b --factory-startup -P "$PWD/blender/make_village.py"
 flatpak run org.blender.Blender -b --factory-startup -P "$PWD/blender/make_car_textures.py"
 flatpak run org.blender.Blender -b --factory-startup -P "$PWD/blender/make_skarn.py"
 flatpak run org.blender.Blender -b --factory-startup -P "$PWD/blender/make_bastion.py"

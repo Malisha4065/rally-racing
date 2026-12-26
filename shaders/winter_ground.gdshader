@@ -18,6 +18,7 @@ uniform sampler2D far_shade : filter_linear, repeat_disable, hint_default_white;
 uniform vec4 shade_area = vec4(0.0, 0.0, 1.0, 1.0);
 uniform float shadow_reach = 120.0;
 uniform vec4 lake = vec4(0.0, 0.0, 1.0, -1000000.0); // x, z, radius and height of its ice.
+uniform float blowing = 0.0; // How hard the wind drags loose snow over the road.
 uniform vec2 gallery = vec2(0.0); // Where it starts and ends along the road.
 
 varying vec3 world_pos;
@@ -161,6 +162,15 @@ void fragment() {
 				rough = mix(rough, mix(0.15, 0.5, dust), ice);
 				gloss = mix(gloss, 0.45, ice);
 				glitter *= 1.0 - ice;
+			}
+			if (blowing > 0.02) {
+				// Snakes of snow that run over the road with the wind.
+				vec2 q = vec2(dot(p, vec2(0.8, -0.6)), dot(p, vec2(0.6, 0.8)));
+				float snake = texture(noise_tex, vec2(q.x / 34.0 - TIME * 0.21, q.y / 6.0 + small * 0.12)).r * 0.65
+						+ texture(noise_tex, vec2(q.x / 13.0 - TIME * 0.62, q.y / 2.7)).r * 0.4;
+				float loose = smoothstep(0.52, 0.72, snake) * blowing;
+				road.rgb = mix(road.rgb, vec3(0.86, 0.89, 0.94), loose * 0.75);
+				rough = mix(rough, 0.85, loose);
 			}
 			color = mix(color, road, lane);
 			surface.b = mix(surface.b, rough, lane);

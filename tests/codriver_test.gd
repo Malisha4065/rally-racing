@@ -49,6 +49,11 @@ func _check_stage(def: StageDef) -> void:
 	_check("every riverbed and stretch of sand has a warning (%d and %d)" % [dips, sands],
 			dips == path.washes.size() and sands == int(def.biome == StageDef.Biome.DESERT))
 
+	var icy := notes.filter(func(n: PaceNote) -> bool: return n.kind == PaceNote.Kind.ICE).size()
+	var galleries := notes.filter(func(n: PaceNote) -> bool: return n.kind == PaceNote.Kind.GALLERY).size()
+	_check("so has every patch of ice, and the gallery (%d and %d)" % [icy, galleries],
+			icy == path.ice_patches.size() and galleries == int(def.biome == StageDef.Biome.WINTER))
+
 	# Every real bend in the road must be covered by a note the right way round.
 	var uncovered := 0
 	var wrong_way := 0

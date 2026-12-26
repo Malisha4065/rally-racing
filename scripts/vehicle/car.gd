@@ -34,6 +34,7 @@ var model: CarModel
 var damage := Damage.new()
 var wheels: Array[Wheel] = []
 var steer_angle := 0.0
+var in_snow := 0.0  ## How deep a corner is in a snowbank, 0 to 1.
 
 ## Driver inputs. Steering is -1 (left) to 1 (right), the rest are 0 to 1.
 var throttle := 0.0

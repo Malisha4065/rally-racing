@@ -7,6 +7,8 @@ const SAME_CORNER := 6.0  ## Bends this close, turning the same way, are one.
 const MAX_CHANGES := 2  ## More than this in one call is too much to take in.
 const MAX_MERGE := 130.0  ## Metres after which a corner gets a fresh note.
 const BLIND := 60.0  ## A corner this soon after a crest is hidden from view.
+## A corner after one of these is in plain view.
+const OPEN := [PaceNote.Kind.CORNER, PaceNote.Kind.ICE, PaceNote.Kind.GALLERY]
 const JUMP_SPEED := 25.0  ## m/s. Crests that lift the car below this are jumps.
 
 ## Degrees turned below which a corner is "short" and above which it is "long".
@@ -65,6 +67,11 @@ static func write(path: StagePath) -> Array[PaceNote]:
 			if path.dunes[i] > 0.5:
 				_add_warning(notes, PaceNote.Kind.SAND, at, at, path)
 
+	for patch in path.ice_patches:
+		_add_warning(notes, PaceNote.Kind.ICE, patch.x, patch.y, path)
+	if path.plan and path.plan.has_gallery():
+		_add_warning(notes, PaceNote.Kind.GALLERY, path.plan.gallery.x, path.plan.gallery.x, path)
+
 	var finish := PaceNote.new()
 	finish.kind = PaceNote.Kind.FINISH
 	finish.at = path.finish_distance()
@@ -77,7 +84,7 @@ static func write(path: StagePath) -> Array[PaceNote]:
 		if i > 0 and note.kind == PaceNote.Kind.CORNER:
 			var before := notes[i - 1]
 			var gap := note.at - before.end
-			var hidden := before.kind != PaceNote.Kind.CORNER and gap < BLIND
+			var hidden := not before.kind in OPEN and gap < BLIND
 			# Slow corners that come as a surprise deserve a warning.
 			note.caution = (note.tightest() <= 1 and gap > 110.0) or (note.tightest() <= 2 and hidden)
 		if i + 1 < notes.size():

@@ -357,6 +357,64 @@ def desert():
     save("desert_wind", level(np.array(sides), 0.12), True)
 
 
+def winter():
+    count = RATE * 3
+    sides = []
+    for _side in range(2):
+        # Studded tyres on packed snow: a dry crunch that comes in small bites.
+        bites = np.maximum(shape(rng.standard_normal(count), band(14, 60)), 0)
+        crunch = noise(count, band(700, 3400, 1)) * (0.25 + bites / rms(bites))
+        squeak = noise(count, band(1500, 2100)) * sway(count, 18, 0.9) ** 2
+        flakes = stones(count, 1500, 2900, 0.0016, 2.6)
+        rumble = noise(count, band(40, 170)) * sway(count, 10, 0.35)
+        sides.append(crunch / rms(crunch) * 0.8 + squeak / rms(squeak) * 0.16 + flakes / rms(flakes) * 0.4 + rumble / rms(rumble) * 0.95)
+    save("snow_roll", level(np.array(sides), 0.14), True)
+    sides = []
+    for _side in range(2):
+        # The studs tick on hard ice, over a thin glassy hum.
+        ticks = stones(count, 1900, 5200, 0.0007, 3.0) + 0.6 * stones(count, 420, 3300, 0.0016, 2.4)
+        scratch = noise(count, band(2600, 7500, 1)) * sway(count, 30, 0.6)
+        hum = noise(count, band(210, 420)) * sway(count, 5, 0.5)
+        sides.append(ticks / rms(ticks) * 0.8 + scratch / rms(scratch) * 0.30 + hum / rms(hum) * 0.5)
+    save("ice_roll", level(np.array(sides), 0.12), True)
+    sides = []
+    for _side in range(2):
+        # Water thrown out of the tread of a tyre.
+        spray = noise(count, band(2200, 9500, 1)) * sway(count, 12, 0.25)
+        slosh = noise(count, band(300, 1200, 1)) * sway(count, 7, 0.5)
+        road_ = noise(count, band(60, 260)) * sway(count, 8, 0.25)
+        sides.append(spray / rms(spray) * 0.7 + slosh / rms(slosh) * 0.4 + road_ / rms(road_) * 0.8)
+    save("wet_roll", level(np.array(sides), 0.14), True)
+    sides = []
+    for _side in range(2):
+        # Snow ploughed aside: soft and heavy, with lumps breaking off.
+        plough = noise(count, band(180, 1500, 1)) * sway(count, 20, 0.5)
+        powder = noise(count, band(2000, 6000, 1)) * sway(count, 26, 0.6)
+        lumps = stones(count, 120, 420, 0.012, 1.9)
+        sides.append(plough / rms(plough) + powder / rms(powder) * 0.35 + lumps / rms(lumps) * 0.6)
+    save("snow_slide", level(np.array(sides), 0.16), True)
+    count = RATE * 9
+    t = np.arange(count) / RATE
+    sides = []
+    for _side in range(2):
+        # Wind over a ridge. Its howl slides up and down with the gusts.
+        gust = noise(count, band(90, 420, 1)) * sway(count, 0.5, 0.6)
+        x = gust / rms(gust)
+        for centre, loud in ((310, 0.34), (540, 0.22), (870, 0.10)):
+            swell = shape(rng.standard_normal(count), low(0.5))
+            swell = swell / rms(swell)
+            # A narrow band moved about by a slow wave that fits the loop.
+            phase = 2 * np.pi * np.cumsum(centre * (1 + 0.10 * swell)) / RATE
+            phase -= 2 * np.pi * t / t[-1] * ((phase[-1] / (2 * np.pi)) % 1.0)
+            breath = noise(count, low(16))
+            other = noise(count, low(16))
+            howl = (breath * np.cos(phase) + other * np.sin(phase)) * np.maximum(1 + 0.8 * swell, 0.05)
+            x = x + howl / rms(howl) * loud
+        ice = noise(count, band(3500, 9000, 1)) * sway(count, 1.2, 0.8)
+        sides.append(x + ice / rms(ice) * 0.12)
+    save("mountain_wind", level(np.array(sides), 0.13), True)
+
+
 def knocks():
     for i in range(8):
         # A stone thrown up against the floor or a wheel arch.
@@ -390,7 +448,7 @@ def knocks():
 
 os.makedirs(OUT, exist_ok=True)
 wanted = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-for make in (engine, turbo, gearbox, pops, road, knocks, desert, v8):
+for make in (engine, turbo, gearbox, pops, road, knocks, desert, v8, winter):
     if not wanted or make.__name__ in wanted:
         make()
 print("DONE", len(os.listdir(OUT)))

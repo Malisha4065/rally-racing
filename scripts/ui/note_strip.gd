@@ -77,12 +77,18 @@ func _draw_card(note: PaceNote, away: float, is_next: bool) -> void:
 					wave.append(Vector2(20 + x * 2.7, 30 + i * 17 + 5.0 * sin(x * 0.52 + i)))
 				draw_polyline(wave, Color(0.93, 0.74, 0.45, fade), 6.0, true)
 			caption = "SAND"
+		PaceNote.Kind.ICE:
+			_draw_crystal(Vector2(45, 47), Color(0.55, 0.85, 1.0, fade))
+			caption = "ICE"
+		PaceNote.Kind.GALLERY:
+			_draw_gallery(color)
+			caption = "GALLERY"
 		PaceNote.Kind.FINISH:
 			for x in 5:
 				for y in 4:
 					draw_rect(Rect2(22 + x * 12, 22 + y * 12, 12, 12), Color.WHITE if (x + y) % 2 else Color.BLACK)
 			caption = "FINISH"
-	if note.caution or note.kind == PaceNote.Kind.DIP or note.kind == PaceNote.Kind.SAND:
+	if note.caution or note.kind in [PaceNote.Kind.DIP, PaceNote.Kind.SAND, PaceNote.Kind.ICE]:
 		draw_colored_polygon(PackedVector2Array([Vector2(86, 58), Vector2(98, 79), Vector2(74, 79)]), Color("ff3b30"))
 		_text("!", Vector2(86, 77), 17, Color.WHITE)
 	_text(caption, Vector2(CARD.x * 0.5, CARD.y - 11), 15, Color(1, 1, 1, fade))
@@ -120,6 +126,24 @@ func _draw_turn(note: PaceNote, box: Rect2, color: Color) -> void:
 	var tip := line[-1]
 	draw_colored_polygon(PackedVector2Array([tip + ahead * 13.0, tip + side * 11.0 - ahead * 3.0,
 			tip - side * 11.0 - ahead * 3.0]), color)
+
+
+func _draw_crystal(at: Vector2, color: Color) -> void:
+	for i in 6:
+		var way := Vector2.UP.rotated(i * TAU / 6.0)
+		draw_line(at, at + way * 27.0, color, 4.0, true)
+		for side: float in [-1.0, 1.0]:
+			draw_line(at + way * 15.0, at + way * 15.0 + way.rotated(side * 0.95) * 10.0, color, 3.5, true)
+
+
+## A road that runs in under a roof on pillars, with the mountain beside it.
+func _draw_gallery(color: Color) -> void:
+	var grey := Color(0.60, 0.68, 0.72, color.a)
+	draw_colored_polygon(PackedVector2Array([Vector2(12, 78), Vector2(12, 24), Vector2(34, 32), Vector2(34, 78)]), grey)
+	draw_line(Vector2(28, 33), Vector2(92, 33), color, 7.0)
+	for x: float in [60.0, 86.0]:
+		draw_line(Vector2(x, 33), Vector2(x, 78), color, 5.0)
+	draw_line(Vector2(34, 78), Vector2(92, 78), color, 3.0)
 
 
 ## up: 1 for a crest, -1 for a dip.

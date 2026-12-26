@@ -12,6 +12,9 @@ const VOICE_LEVEL := 2.5
 
 static var _volumes := {}
 static var _muffle: AudioEffectLowPassFilter
+static var _echo: AudioEffectReverb
+static var _inside := false
+static var _snowy := false
 
 
 static func set_up() -> void:
@@ -33,6 +36,14 @@ static func set_up() -> void:
 	_muffle = AudioEffectLowPassFilter.new()
 	_muffle.resonance = 0.4
 	AudioServer.add_bus_effect(AudioServer.get_bus_index(ENGINE), _muffle)
+	_echo = AudioEffectReverb.new()
+	_echo.room_size = 0.62
+	_echo.damping = 0.35
+	_echo.predelay_msec = 34.0
+	_echo.hipass = 0.12
+	var car := AudioServer.get_bus_index(CAR)
+	AudioServer.add_bus_effect(car, _echo, 0)
+	AudioServer.set_bus_effect_enabled(car, 0, false)
 	set_inside(false)
 
 
@@ -58,4 +69,23 @@ static func set_volume(bus: StringName, percent: float) -> void:
 
 
 static func set_inside(inside: bool) -> void:
-	_muffle.cutoff_hz = 2600.0 if inside else 15000.0
+	_inside = inside
+	_set_muffle()
+
+
+## Deep snow swallows sound, so the engine is duller there.
+static func set_snowy(snowy: bool) -> void:
+	_snowy = snowy
+	_set_muffle()
+
+
+static func _set_muffle() -> void:
+	_muffle.cutoff_hz = (2200.0 if _snowy else 2600.0) if _inside else (6500.0 if _snowy else 15000.0)
+
+
+## amount: 0 in the open, 1 between hard walls and a roof.
+static func set_echo(amount: float) -> void:
+	var car := AudioServer.get_bus_index(CAR)
+	AudioServer.set_bus_effect_enabled(car, 0, amount > 0.01)
+	_echo.wet = 0.34 * amount
+	_echo.dry = 1.0

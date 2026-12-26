@@ -78,7 +78,7 @@ static func varnholt_pass() -> StageDef:
 	def.id = "varnholt_pass"
 	def.biome = Biome.WINTER
 	def.display_name = "Varnholt Pass"
-	def.location = "Mountain pass, still being built"
+	def.location = "Mountain pass in midwinter"
 	def.seed_value = 11
 	def.length = 12000.0
 	def.half_width = 3.3
@@ -94,16 +94,22 @@ static func varnholt_pass() -> StageDef:
 	woods.ice_spacing = 650.0
 	var stack := StageZone.hairpins(2000.0, 0.098)
 	stack.banks = 0.65
+	stack.snowfall = 0.5
+	stack.wind = 0.4
 	var summit := StageZone.mountain(1500.0, 0.008, 150.0, -190.0, 85.0)
 	summit.quickness = 1.8
 	summit.slowest = 1
 	summit.ice_spacing = 480.0
 	summit.banks = 1.0
+	summit.snowfall = 1.0
+	summit.wind = 1.0
 	var descent := StageZone.mountain(3000.0, -0.078, -120.0, 170.0, 130.0)
 	descent.crest_spacing = 320.0
 	descent.ice_spacing = 420.0
 	descent.thaw = 0.55
 	descent.banks = 0.6
+	descent.snowfall = 0.45
+	descent.wind = 0.4
 	var village := StageZone.mountain(1500.0, -0.012, 60.0, 40.0, 240.0)
 	village.quickness = 0.7
 	village.straights = 0.3
@@ -111,6 +117,7 @@ static func varnholt_pass() -> StageDef:
 	village.crest_spacing = 500.0
 	village.ice_spacing = 520.0
 	village.banks = 0.4
+	village.snowfall = 0.35
 	def.zones = [valley, woods, stack, summit, descent, village]
 	def.max_gradient = 0.15
 	return def

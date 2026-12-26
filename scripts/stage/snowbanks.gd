@@ -9,8 +9,6 @@ const DRAG := 0.42  ## 1/s along the road, when a corner is all the way in.
 const STARTS := 0.55  ## Metres from the edge of the road.
 const THICK := 2.4  ## Beyond this the car has broken through.
 
-var depth := 0.0  ## How far the deepest corner is in, 0 to 1. For sound and spray.
-
 var _car: Car
 var _path: StagePath
 var _corners: Array[Vector3] = []
@@ -26,7 +24,7 @@ func _init(car: Car, path: StagePath) -> void:
 
 
 func _physics_process(_dt: float) -> void:
-	depth = 0.0
+	_car.in_snow = 0.0
 	var at := _car.global_position
 	if _path.locate(at.x, at.z).x > _path.def.half_width + 6.0:
 		return
@@ -49,7 +47,7 @@ func _press(at: Vector3) -> void:
 	if hold <= 0.0:
 		return
 	var soft := smoothstep(0.0, 1.3, into)
-	depth = maxf(depth, soft * hold)
+	_car.in_snow = maxf(_car.in_snow, soft * hold)
 	var heading := _path.value_at(_path.headings, distance)
 	var outward := Vector3(cos(heading), 0.0, sin(heading)) * side
 	var arm := at - _car.global_position

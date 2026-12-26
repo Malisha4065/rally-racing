@@ -23,6 +23,13 @@ Trees, plants, rocks and logs (`models/forest.glb`, `textures/foliage.png`,
 Sand and sandstone (`textures/sand_*`, `textures/sandstone_*`) are made by
 `blender/make_desert_textures.py`, and the desert's plants and boulders
 (`models/desert.glb`, `textures/desert_*`) by `blender/make_desert.py`.
+For the mountain pass, snow and wet tarmac (`textures/snow_*`,
+`textures/packed_snow_*`, `textures/tarmac_*`) are made by
+`blender/make_winter_textures.py`, its trees and rocks (`models/winter.glb`,
+`textures/winter_*`) by `blender/make_winter.py`, and the village
+(`models/village.glb`, `textures/planks_*`, `textures/masonry_*`,
+`textures/concrete_*`) by `blender/make_village.py` and
+`blender/make_village_textures.py`.
 
 The codriver's voice (`voice/`) is computer speech made by
 `tools/make_codriver_voice.py` with [Piper](https://github.com/rhasspy/piper)

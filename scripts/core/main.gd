@@ -12,6 +12,7 @@ var autostart := false
 var stage_def: StageDef  ## Tests may set one first. Otherwise the last one chosen.
 var car_spec: CarSpec  ## The same for the car.
 var stage: Stage
+var weather: SnowWeather  ## Only on the mountain pass.
 var car: Car
 var camera: CarCamera
 var codriver: Codriver
@@ -95,6 +96,7 @@ func _change(def: StageDef, spec: CarSpec) -> void:
 
 ## Makes the stage, the car and everything that belongs to them.
 func _build() -> void:
+	weather = null  # It went with the last stage.
 	_sky = DaySky.new(stage_def.biome)
 	add_child(_sky)
 	stage = Stage.new(stage_def)
@@ -118,6 +120,10 @@ func _build() -> void:
 	sound = CarSound.new(car)
 	_set_country()
 	add_child(sound)
+	if stage.path.plan:
+		weather = SnowWeather.new(stage.path, car, stage.ground, _sky.environment)
+		stage.add_child(weather)
+		_set_weather_detail()
 	codriver = Codriver.new(stage.path)
 	codriver.load_settings()
 	add_child(codriver)
@@ -254,6 +260,9 @@ func _process(dt: float) -> void:
 	if _menu_camera.current:
 		_move_menu_camera(dt)
 	camera.can_look = not menu.visible and not autostart
+	if weather:
+		sound.open_wind_strength = 0.25 + 1.5 * weather.wind * (1.0 - 0.6 * weather.in_gallery)
+		SoundBuses.set_echo(weather.in_gallery)
 	sound.set_inside(camera.current and camera.view == CarCamera.View.COCKPIT)
 	_hud.set_compact(camera.view == CarCamera.View.COCKPIT)
 	_reset_wait -= dt
@@ -265,12 +274,16 @@ func _process(dt: float) -> void:
 ## What the car hears and mirrors of the country it drives in.
 func _set_country() -> void:
 	var desert := stage.def.biome == StageDef.Biome.DESERT
-	sound.windy = desert
+	SoundBuses.set_snowy(false)
+	SoundBuses.set_echo(0.0)
 	if desert:
+		sound.open_wind = "desert_wind"
 		car.model.mirror.set_shader_parameter("open_country", 1.0)
 		car.model.mirror.set_shader_parameter("trees_color", Color(0.72, 0.49, 0.33))
 		car.model.mirror.set_shader_parameter("road_color", Color(0.76, 0.57, 0.40))
 	elif stage.def.biome == StageDef.Biome.WINTER:
+		sound.open_wind = "mountain_wind"
+		SoundBuses.set_snowy(true)
 		car.model.mirror.set_shader_parameter("trees_color", Color(0.42, 0.50, 0.58))
 		car.model.mirror.set_shader_parameter("road_color", Color(0.78, 0.83, 0.90))
 
@@ -279,7 +292,13 @@ func set_quality(level: Quality.Level) -> void:
 	quality = level
 	Quality.apply(level, get_viewport(), _sky, stage.terrain, stage.forest)
 	stage.ground.set_shadow_reach(_sky.sun.directional_shadow_max_distance if _sky.sun.shadow_enabled else 1.0)
+	_set_weather_detail()
 	_fit_window()
+
+
+func _set_weather_detail() -> void:
+	if weather:
+		weather.set_detail(Quality.PRESETS[quality].flakes, Quality.PRESETS[quality].veils)
 
 
 func _fit_window() -> void:

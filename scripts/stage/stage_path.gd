@@ -36,6 +36,8 @@ var dunes := PackedFloat32Array()  ## 1 where dunes reach the road.
 var ice := PackedFloat32Array()  ## 1 where a snowy road is frozen over.
 var thaw := PackedFloat32Array()  ## 1 where it has melted down to wet tarmac.
 var snowbanks := PackedFloat32Array()  ## Height of the snow ploughed to the sides.
+var snowfall := PackedFloat32Array()  ## 0 to 1, like the wind.
+var wind := PackedFloat32Array()
 var ice_patches: Array[Vector2] = []  ## Where each one starts and ends.
 
 var attempts := 0  ## Pieces tried while laying out, for diagnostics.
@@ -346,7 +348,11 @@ func _lay_snow() -> void:
 	ice.resize(count)
 	thaw.resize(count)
 	snowbanks.resize(count)
+	snowfall.resize(count)
+	wind.resize(count)
 	for i in count:
+		snowfall[i] = _zone_at(i * SPACING).snowfall
+		wind[i] = _zone_at(i * SPACING).wind
 		snowbanks[i] = _zone_at(i * SPACING).banks
 	var at := RUN_OFF + 80.0
 	while at < finish_distance_for(count) - 80.0:
@@ -370,6 +376,8 @@ func _lay_snow() -> void:
 	ice = _smoothed(ice, 2)
 	thaw = _smoothed(thaw, 3)
 	snowbanks = _smoothed(snowbanks, 20)
+	snowfall = _smoothed(snowfall, 100)
+	wind = _smoothed(wind, 100)
 
 
 ## No plough heaps snow inside the gallery, and its road is wet, up to the ice
@@ -513,6 +521,8 @@ func _reverse() -> void:
 	ice.reverse()
 	thaw.reverse()
 	snowbanks.reverse()
+	snowfall.reverse()
+	wind.reverse()
 	ice_patches.reverse()
 	for i in ice_patches.size():
 		ice_patches[i] = Vector2(length - ice_patches[i].y, length - ice_patches[i].x)

@@ -31,16 +31,20 @@ const PARTS := ["lines", "shadows", "smoothing", "contact"]
 ## shading in corners (SSAO), a fifth of the frame on an MX330.
 ## near / mid / plants: metres where full trees, simple trees and undergrowth
 ## end. roadside: the same for undergrowth beside the road. trees: metres where
-## distant trees end. sharpen: 0 to 1, about 1.6 ms on built-in graphics.
+## distant trees end. flakes and veils: falling and blowing snow. sharpen: 0 to 1, about 1.6 ms on built-in graphics.
 const PRESETS: Array[Dictionary] = [
 	{"lines": 0, "shadows": 1, "smoothing": 0, "contact": 0, "glow": false,
-		"near": 8.0, "mid": 40.0, "plants": 26.0, "roadside": 0.0, "trees": 650.0},
+		"near": 8.0, "mid": 40.0, "plants": 26.0, "roadside": 0.0, "trees": 650.0,
+		"flakes": 700, "veils": 0},
 	{"lines": 1, "shadows": 2, "smoothing": 1, "contact": 0, "glow": false,
-		"near": 10.0, "mid": 60.0, "plants": 34.0, "roadside": 110.0, "trees": 900.0},
+		"near": 10.0, "mid": 60.0, "plants": 34.0, "roadside": 110.0, "trees": 900.0,
+		"flakes": 1500, "veils": 20},
 	{"lines": 2, "shadows": 3, "smoothing": 1, "contact": 0, "glow": true, "sharpen": 0.5,
-		"near": 26.0, "mid": 135.0, "plants": 58.0, "roadside": 160.0, "trees": 1300.0},
+		"near": 26.0, "mid": 135.0, "plants": 58.0, "roadside": 160.0, "trees": 1300.0,
+		"flakes": 2800, "veils": 40},
 	{"lines": 4, "shadows": 4, "smoothing": 3, "contact": 1, "glow": true,
-		"near": 42.0, "mid": 200.0, "plants": 78.0, "roadside": 240.0, "trees": 1600.0},
+		"near": 42.0, "mid": 200.0, "plants": 78.0, "roadside": 240.0, "trees": 1600.0,
+		"flakes": 4200, "veils": 60},
 ]
 
 

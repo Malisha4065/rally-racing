@@ -3,7 +3,8 @@ extends Node
 ## Everything you hear from the car: engine, turbo, gears, tyres and knocks.
 
 const SOUND := "res://assets/sound/%s.wav"
-const LOOPS := ["turbo", "whine", "gravel_roll", "gravel_slide", "grass_roll", "sand_roll", "wind", "desert_wind"]
+const LOOPS := ["turbo", "whine", "gravel_roll", "gravel_slide", "grass_roll", "sand_roll", "wind", "desert_wind",
+		"snow_roll", "ice_roll", "wet_roll", "snow_slide", "mountain_wind"]
 ## One-shot sounds and how many versions of each there are.
 const SHOTS := {"pop": 6, "blowoff": 3, "shift": 3, "stone": 8, "thump": 3, "crash": 3,
 		"grind": 0, "starter": 0, "wiper": 0}
@@ -13,7 +14,9 @@ const WHINE_PITCH := 1000.0  ## Hz of the recorded whine.
 
 var car: Car
 var inside := false
-var windy := false  ## Open country: the wind is heard even when standing.
+## In open country the wind is heard even when standing: which one,
+var open_wind := ""
+var open_wind_strength := 1.0  ## and how strongly it blows here.
 var played := {}  ## Name -> times played, for tests.
 
 var _engine: EngineSound
@@ -219,31 +222,60 @@ func _process(dt: float) -> void:
 	var gravel := 0.0
 	var grass := 0.0
 	var sand := 0.0
+	var snow := 0.0
+	var ice := 0.0
+	var wet := 0.0
 	var slide := 0.0
+	var snow_slide := car.in_snow * clampf(speed / 16.0, 0.0, 1.0) * 1.1
 	for wheel in car.wheels:
 		if not wheel.grounded:
 			continue
 		var rolling := maxf(speed, absf(wheel.spin) * car.spec.wheel_radius * 0.7)
 		var amount := clampf(rolling / 32.0, 0.0, 1.2) * 0.25
-		if wheel.surface in [Surface.Type.GRASS, Surface.Type.SNOW, Surface.Type.PACKED_SNOW, Surface.Type.ICE]:
+		var is_snowy := wheel.surface in [Surface.Type.SNOW, Surface.Type.PACKED_SNOW]
+		if wheel.surface == Surface.Type.GRASS:
 			grass += amount
+		elif is_snowy:
+			snow += amount
+		elif wheel.surface == Surface.Type.ICE:
+			ice += amount
+		elif wheel.surface == Surface.Type.WET_TARMAC:
+			wet += amount
 		elif wheel.surface == Surface.Type.SAND or wheel.surface == Surface.Type.PACKED_SAND:
 			sand += amount
 		else:
 			gravel += amount
-		slide += clampf((wheel.slip - 0.75) / 1.6, 0.0, 1.0) * clampf(rolling / 14.0, 0.0, 1.0) * 0.25
+		var sliding := clampf((wheel.slip - 0.75) / 1.6, 0.0, 1.0) * clampf(rolling / 14.0, 0.0, 1.0) * 0.25
+		if is_snowy:
+			snow_slide += sliding
+		elif wheel.surface == Surface.Type.ICE:
+			ice += sliding * 0.6
+		else:
+			slide += sliding
 	var near := 0.85 if inside else 0.75
 	var quick := clampf(speed / 40.0, 0.0, 1.0)
 	_blend("gravel_roll", pow(gravel, 0.8) * near, 0.72 + 0.45 * quick, smooth)
 	_blend("grass_roll", pow(grass, 0.8) * near * 1.1, 0.75 + 0.4 * quick, smooth)
 	_blend("sand_roll", pow(sand, 0.8) * near * 1.15, 0.72 + 0.4 * quick, smooth)
-	if windy:
-		_blend("desert_wind", 0.16 if inside else 0.38, 1.0, smooth)
+	_blend("snow_roll", pow(snow, 0.8) * near * 1.15, 0.72 + 0.42 * quick, smooth)
+	_blend("ice_roll", pow(ice, 0.8) * near, 0.8 + 0.35 * quick, smooth)
+	_blend("wet_roll", pow(wet, 0.8) * near * 1.1, 0.75 + 0.45 * quick, smooth)
+	_blend("snow_slide", minf(snow_slide, 1.2) * near, 0.8 + 0.3 * quick, smooth)
+	if open_wind:
+		_blend(open_wind, (0.16 if inside else 0.38) * open_wind_strength, 0.92 + 0.08 * open_wind_strength, smooth)
 	_blend("gravel_slide", slide * near * 0.95, 0.78 + 0.35 * quick, smooth)
 	_blend("wind", quick * quick * (0.42 if inside else 0.65), 0.8 + 0.5 * quick, smooth)
 
 
 func _blend(loop: String, volume: float, pitch: float, smooth: float) -> void:
 	var player: AudioStreamPlayer = _loops[loop]
-	player.volume_linear = lerpf(player.volume_linear, volume, smooth)
-	player.pitch_scale = maxf(pitch, 0.05)
+	var before := player.volume_linear
+	var now := lerpf(before, volume, smooth)
+	if volume < 0.001 and now < 0.002:
+		now = 0.0
+	# Most loops are silent at any one time. Those are left alone, as every
+	# change is handed over to the sound thread.
+	if absf(now - before) > 0.0002 or (now == 0.0 and before > 0.0):
+		player.volume_linear = now
+	if now > 0.0:
+		player.pitch_scale = maxf(pitch, 0.05)
