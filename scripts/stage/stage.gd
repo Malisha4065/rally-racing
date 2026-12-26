@@ -26,6 +26,7 @@ func _init(stage_def: StageDef) -> void:
 	add_child(road)
 	match def.biome:
 		StageDef.Biome.DESERT: forest = DesertScenery.new(path)
+		StageDef.Biome.WINTER: forest = WinterScenery.new(path)
 		_: forest = Forest.new(path)
 	add_child(forest)
 	add_child(StageMarkers.new(path))

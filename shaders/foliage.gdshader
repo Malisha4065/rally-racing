@@ -11,6 +11,9 @@ uniform float roadside_to = 0.0; // Undergrowth beside the road reaches this far
 uniform float wind = 0.22;
 uniform float brightness = 1.0;
 uniform bool is_grass = false;
+uniform vec3 tint_from = vec3(0.82, 0.88, 0.85);
+uniform vec3 tint_to = vec3(1.15, 1.08, 0.9);
+uniform bool is_snowy = false; // Snow lies on top of each branch, not under it.
 uniform vec3 young_grass : source_color = vec3(0.303, 0.374, 0.158);
 uniform vec3 old_grass : source_color = vec3(0.450, 0.443, 0.259);
 
@@ -56,7 +59,13 @@ void fragment() {
 		float level = textureQueryLod(atlas, UV).x;
 		ALPHA = texel.a * (1.0 + max(level, 0.0) * 0.12);
 		ALPHA_SCISSOR_THRESHOLD = 0.5;
-		color = texel.rgb * mix(vec3(0.82, 0.88, 0.85), vec3(1.15, 1.08, 0.9), tint);
+		color = texel.rgb * mix(tint_from, tint_to, tint);
+		if (is_snowy) {
+			vec3 face = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
+			face *= -sign(dot(face, VERTEX));
+			float above = (INV_VIEW_MATRIX * vec4(face, 0.0)).y;
+			color *= mix(vec3(0.24, 0.29, 0.32), vec3(1.0), smoothstep(-0.30, 0.22, above));
+		}
 	}
 	color *= brightness * (0.85 + 0.3 * COLOR.b);
 	ALBEDO = color * mix(0.55, 1.0, COLOR.r);

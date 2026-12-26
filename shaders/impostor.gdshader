@@ -6,6 +6,9 @@ render_mode cull_disabled, world_vertex_coords;
 uniform sampler2D pictures : source_color, filter_linear_mipmap, repeat_disable;
 uniform vec3 match_color = vec3(0.70, 0.75, 1.22); // Makes the pictures look like the 3D trees.
 
+uniform vec3 tint_from = vec3(0.82, 0.88, 0.85);
+uniform vec3 tint_to = vec3(1.15, 1.08, 0.9);
+
 varying flat vec3 to_viewer;
 varying flat float tint;
 
@@ -37,7 +40,7 @@ void fragment() {
 	float level = textureQueryLod(pictures, UV).x;
 	ALPHA = texel.a * (1.0 + max(level, 0.0) * 0.15);
 	ALPHA_SCISSOR_THRESHOLD = 0.4;
-	vec3 color = texel.rgb * match_color * mix(vec3(0.82, 0.88, 0.85), vec3(1.15, 1.08, 0.9), tint);
+	vec3 color = texel.rgb * match_color * mix(tint_from, tint_to, tint);
 	ALBEDO = color;
 	BACKLIGHT = color * 0.35;
 	ROUGHNESS = 0.9;

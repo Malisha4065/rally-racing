@@ -16,11 +16,13 @@ const COUNTRIES := {
 		"picture_room": 4.0, "match": Vector3(0.95, 0.95, 0.95),
 	},
 	StageDef.Biome.WINTER: {
-		"model": "forest", "atlas": "foliage", "pictures": "impostors", "stone": "rock",
+		"model": "winter", "atlas": "winter_foliage", "pictures": "winter_impostors", "stone": "rock",
 		"trees": ["spruce_a", "spruce_b", "pine_a", "pine_b"],
-		"picture_room": 2.0, "match": Vector3(0.70, 0.75, 1.22),
+		"picture_room": 2.0, "match": Vector3(0.62, 0.68, 0.76),
 	},
 }
+## Snow is the same white on every tree, so they differ less in colour.
+const SNOWY_TINTS := [Vector3(0.88, 0.91, 0.95), Vector3(1.05, 1.03, 1.0)]
 
 var near_to := 26.0  ## Full-detail trees end here (metres).
 var far_to := 1300.0  ## Distant trees have faded out by here.
@@ -40,6 +42,7 @@ var _materials := {}  ## Material -> which distance range it follows.
 func _init(biome := StageDef.Biome.FOREST) -> void:
 	var country: Dictionary = COUNTRIES[biome]
 	var is_desert := biome == StageDef.Biome.DESERT
+	var is_winter := biome == StageDef.Biome.WINTER
 	trees = country.trees
 	var scene: Node = load("res://assets/models/%s.glb" % country.model).instantiate()
 	var rock := StandardMaterial3D.new()
@@ -59,6 +62,14 @@ func _init(biome := StageDef.Biome.FOREST) -> void:
 	wood.roughness = 0.85
 	if is_desert:
 		wood.albedo_color = Color(0.66, 0.57, 0.47)  # Bleached by the sun.
+	if is_winter:
+		wood.albedo_color = Color(0.70, 0.62, 0.52)
+	var snowy_rock := ShaderMaterial.new()
+	snowy_rock.shader = load("res://shaders/snowy_rock.gdshader")
+	snowy_rock.set_shader_parameter("rock_albedo", rock.albedo_texture)
+	snowy_rock.set_shader_parameter("rock_surface", load("res://assets/textures/rock_surface.webp"))
+	var pole := ShaderMaterial.new()
+	pole.shader = load("res://shaders/marker_pole.gdshader")
 	# Only ever drawn into the shadow map, so it needs no texture or shader.
 	var shade := StandardMaterial3D.new()
 	shade.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -79,6 +90,12 @@ func _init(biome := StageDef.Biome.FOREST) -> void:
 					if is_desert:
 						leaves.set_shader_parameter("young_grass", Color(0.62, 0.50, 0.29))
 						leaves.set_shader_parameter("old_grass", Color(0.72, 0.56, 0.36))
+					if is_winter:
+						leaves.set_shader_parameter("young_grass", Color(0.56, 0.47, 0.33))
+						leaves.set_shader_parameter("old_grass", Color(0.68, 0.61, 0.49))
+						leaves.set_shader_parameter("tint_from", SNOWY_TINTS[0])
+						leaves.set_shader_parameter("tint_to", SNOWY_TINTS[1])
+						leaves.set_shader_parameter("is_snowy", role != "plants" and not is_grass)
 					if role == "plants":
 						leaves.set_shader_parameter("fade_length", 18.0)
 						leaves.set_shader_parameter("wind", 0.3)
@@ -87,6 +104,7 @@ func _init(biome := StageDef.Biome.FOREST) -> void:
 					var bark := _shader("trunk", "props" if role == "plants" else role)
 					bark.set_shader_parameter("bark_albedo", load("res://assets/textures/bark_albedo.webp"))
 					bark.set_shader_parameter("bark_surface", load("res://assets/textures/bark_surface.webp"))
+					bark.set_shader_parameter("snow", 1.0 if is_winter else 0.0)
 					mesh.surface_set_material(i, bark)
 				"skin":
 					var skin := _shader("cactus", role)
@@ -96,7 +114,9 @@ func _init(biome := StageDef.Biome.FOREST) -> void:
 				"shade":
 					mesh.surface_set_material(i, shade)
 				"rock":
-					mesh.surface_set_material(i, rock)
+					mesh.surface_set_material(i, snowy_rock if is_winter else rock)
+				"pole":
+					mesh.surface_set_material(i, pole)
 				"wood":
 					mesh.surface_set_material(i, wood)
 		meshes[String(part.name)] = mesh
@@ -112,6 +132,9 @@ func _init(biome := StageDef.Biome.FOREST) -> void:
 	var pictures := _shader("impostor", "far")
 	pictures.set_shader_parameter("pictures", load("res://assets/textures/%s.png" % country.pictures))
 	pictures.set_shader_parameter("match_color", country.match)
+	if is_winter:
+		pictures.set_shader_parameter("tint_from", SNOWY_TINTS[0])
+		pictures.set_shader_parameter("tint_to", SNOWY_TINTS[1])
 	quad.material = pictures
 	impostor = quad
 	set_ranges(near_to, mid_to, plants_to, far_to)

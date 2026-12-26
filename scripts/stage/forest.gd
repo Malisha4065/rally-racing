@@ -227,11 +227,14 @@ func _plan_tile(tile: Tile, key: Vector2i) -> void:
 		if side < keep_out:
 			continue
 		var density := smoothstep(-0.42, -0.16, grove) * 0.86 + 0.04
+		var saplings := 0.14
 		if path.mountain:
-			density *= path.mountain.woods(x, z, ground.x)
+			var share := path.mountain.woods(x, z, ground.x)
+			density *= share
+			saplings *= share
 		density *= lerpf(0.45, 1.0, smoothstep(keep_out, keep_out + 6.0, side))
 		var small := rng.randf() < (0.4 if side < keep_out + 5.0 or density < 0.4 else 0.12)
-		if chance > density + (0.14 if small else 0.0):
+		if chance > density + (saplings if small else 0.0):
 			continue
 		var is_pine := _species.get_noise_2d(x, z) + rng.randf_range(-0.35, 0.35) > 0.12
 		var kind := (2 if is_pine and not small else 0) + rng.randi() % 2
