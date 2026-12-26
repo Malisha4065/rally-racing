@@ -47,6 +47,7 @@ var _detail := FastNoiseLite.new()
 var _rough := FastNoiseLite.new()
 var relief: DesertRelief  ## Only on desert stages.
 var mountain: MountainRelief  ## Only on winter stages.
+var plan: PassPlan  ## The same: its buildings and lake.
 
 
 func _init(stage: StageDef) -> void:
@@ -73,6 +74,10 @@ func _init(stage: StageDef) -> void:
 	_index_points()
 	if def.biome == StageDef.Biome.DESERT:
 		relief = DesertRelief.new(def, _flat, canyon, dunes, _wash_lines())
+	if mountain:
+		plan = PassPlan.new(self)
+		_lay_snow_in_gallery()
+		plan.build()
 
 
 func road_length() -> float:
@@ -367,6 +372,16 @@ func _lay_snow() -> void:
 	snowbanks = _smoothed(snowbanks, 20)
 
 
+## No plough heaps snow inside the gallery, and its road is wet, up to the ice
+## that forms where melt water runs out of the end.
+func _lay_snow_in_gallery() -> void:
+	for i in points.size():
+		var inside := plan.in_gallery(i * SPACING, 5.0)
+		snowbanks[i] *= 1.0 - inside
+		thaw[i] = maxf(thaw[i], plan.in_gallery(i * SPACING, 0.1) * (1.0 - ice[i]))
+	thaw = _smoothed(thaw, 3)
+
+
 ## Never in a hairpin, nor where braking for one: that would only be cruel.
 func _allows_ice(at: float, length: float) -> bool:
 	for i in range(int(at / SPACING), int((at + length + 45.0) / SPACING)):
@@ -521,7 +536,8 @@ func _index_points() -> void:
 
 func natural_height(x: float, z: float) -> float:
 	if mountain:
-		return mountain.height(x, z) + _detail.get_noise_2d(x, z) * 0.9
+		var height := mountain.height(x, z) + _detail.get_noise_2d(x, z) * 0.9
+		return plan.shape_land(x, z, height) if plan else height
 	return _hills.get_noise_2d(x, z) * def.hill_height + _detail.get_noise_2d(x, z) * 1.3
 
 
@@ -616,6 +632,8 @@ func ground(x: float, z: float) -> Vector2:
 	var ditch := (place.x - edge - 0.6) / 0.8
 	# Snow fills the ditch.
 	var height := lerpf(road, natural, wild) - (0.0 if mountain else 0.32 * exp(-ditch * ditch))
+	if plan:
+		height = plan.fill_behind(place, road, height)
 	return Vector2(height + relief.height(x, z, place.x) if relief else height, place.x)
 
 
@@ -631,7 +649,7 @@ func surface_height(distance: float, offset: float) -> float:
 func surface_at(position: Vector3) -> int:
 	var place := locate(position.x, position.z)
 	if place.x > def.half_width + 0.35:
-		return def.verge_surface
+		return Surface.Type.ICE if plan and plan.on_ice(position.x, position.z) else def.verge_surface
 	var surface := road_surface(place.y * SPACING)
 	# The plough leaves some snow along the edges of the tarmac.
 	if surface == Surface.Type.WET_TARMAC and place.x > def.half_width - 0.7:

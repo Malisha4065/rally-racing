@@ -17,6 +17,8 @@ uniform float half_width = 3.3;
 uniform sampler2D far_shade : filter_linear, repeat_disable, hint_default_white;
 uniform vec4 shade_area = vec4(0.0, 0.0, 1.0, 1.0);
 uniform float shadow_reach = 120.0;
+uniform vec4 lake = vec4(0.0, 0.0, 1.0, -1000000.0); // x, z, radius and height of its ice.
+uniform vec2 gallery = vec2(0.0); // Where it starts and ends along the road.
 
 varying vec3 world_pos;
 varying vec3 world_normal;
@@ -92,6 +94,20 @@ void fragment() {
 	}
 
 	float powder = 1.0 - bare;
+	// The frozen lake: swept clear in places, with cracks deep in the ice.
+	if (abs(world_pos.y - lake.w) < 0.14 && distance(p, lake.xy) < lake.z) {
+		float swept = smoothstep(0.44, 0.60, texture(noise_tex, vec2(p.x * 0.8 + p.y * 0.3, p.y * 0.35 - p.x * 0.1) / 88.0).r * 0.7 + small * 0.2 + mid * 0.12);
+		swept *= smoothstep(0.14, 0.05, abs(world_pos.y - lake.w));
+		float crack = pow(1.0 - abs(texture(noise_tex, p / 47.0).g * 2.0 - 1.0), 60.0) + 0.5 * pow(1.0 - abs(texture(noise_tex, p.yx / 19.0 + 0.3).r * 2.0 - 1.0), 50.0);
+		vec3 glassy = mix(vec3(0.045, 0.105, 0.150), vec3(0.13, 0.25, 0.32), broad * 0.6 + mid * 0.5) + clamp(crack, 0.0, 1.0) * 0.28;
+		color.rgb = mix(color.rgb, glassy, swept);
+		bump *= 1.0 - swept;
+		slope *= 1.0 - swept;
+		surface.b = mix(surface.b, 0.13, swept);
+		surface.a = mix(surface.a, 1.0, swept);
+		shine = mix(shine, 0.5, swept);
+		powder *= 1.0 - swept;
+	}
 	if (COLOR.g > 0.5) {
 		// The plough turns grit and old snow into the banks.
 		float out_ = side - half_width;
@@ -179,6 +195,10 @@ void fragment() {
 	ALBEDO = color.rgb;
 	ROUGHNESS = surface.b;
 	AO = surface.a;
+	if (COLOR.g > 0.5 && UV.y > gallery.x && UV.y < gallery.y) {
+		float deep = smoothstep(0.0, 16.0, min(UV.y - gallery.x, gallery.y - UV.y));
+		AO *= mix(0.8, 0.40, deep);
+	}
 	AO_LIGHT_AFFECT = 0.12;
 	SPECULAR = shine;
 	NORMAL = normalize((VIEW_MATRIX * vec4(bent, 0.0)).xyz);

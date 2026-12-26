@@ -24,14 +24,18 @@ func _place_poles() -> void:
 		var distance := path.start_distance() + i * POLE_SPACING
 		var heading := path.value_at(path.headings, distance)
 		var centre := path.sample(distance)
+		if path.plan.in_gallery(distance, 3.0) > 0.0:
+			continue
 		for side: int in [-1, 1]:
 			var foot := centre + Vector3(cos(heading), 0.0, sin(heading)) * side * (path.def.half_width + rng.randf_range(1.75, 2.05))
 			foot.y = path.ground(foot.x, foot.z).x + 0.1
+			if path.plan.is_built_on(foot.x, foot.z, 0.5):
+				continue
 			# Snow and ploughs have pushed most of them a little askew.
 			var lean := Basis(Vector3(rng.randfn(0.0, 0.045), 0.0, rng.randfn(0.0, 0.045)).normalized(), absf(rng.randfn(0.0, 0.05)))
 			_append(buffer, Transform3D(lean, foot), 0, 0.5, 0.0)
 			poles += 1
-		if poles * POLE_SPACING / 2.0 >= POLE_GROUP or i == count - 1:
+		if poles > 0 and (poles * POLE_SPACING / 2.0 >= POLE_GROUP or i == count - 1):
 			var group := _draw(holder, kit.meshes["pole"], buffer, true)
 			group.visibility_range_end = 650.0
 			buffer = PackedFloat32Array()
@@ -48,7 +52,7 @@ func _plan_props(tile: Tile, rng: RandomNumberGenerator, keep_out: float) -> voi
 		if luck > 0.16 + 0.5 * smoothstep(0.25, 0.6, slope):
 			continue
 		var size := 0.35 + 0.5 * rng.randf() if rng.randf() < 0.75 else 0.9 + 1.7 * pow(rng.randf(), 2.0)
-		if ground.y < keep_out + 1.4 + size * 1.3 or slope > 1.0:
+		if ground.y < keep_out + 1.4 + size * 1.3 or slope > 1.0 or not _is_free(spot, size + 1.0):
 			continue
 		var at := Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * size),
 				Vector3(spot.x, ground.x + size * 0.15, spot.y))
@@ -58,11 +62,17 @@ func _plan_props(tile: Tile, rng: RandomNumberGenerator, keep_out: float) -> voi
 	for i in 6:
 		var spot := tile.origin + Vector2(rng.randf(), rng.randf()) * TILE
 		var ground := path.ground(spot.x, spot.y)
-		if ground.y < keep_out + 1.5 or rng.randf() > path.mountain.woods(spot.x, spot.y, ground.x):
+		if ground.y < keep_out + 1.5 or not _is_free(spot, 1.0) or rng.randf() > path.mountain.woods(spot.x, spot.y, ground.x):
 			continue
 		var at := Transform3D(Basis(Vector3.UP, rng.randf() * TAU), Vector3(spot.x, ground.x, spot.y))
 		_add_prop(tile, "stump", at, rng.randf())
 		tile.solids.append(["stump", at])
+
+
+## False on the lake, in the gallery and where a house stands.
+func _is_free(spot: Vector2, room: float) -> bool:
+	return not path.plan.is_built_on(spot.x, spot.y, room) \
+			and path.plan.woods(spot.x, spot.y, path.locate(spot.x, spot.y)) > 0.0
 
 
 func _slope(x: float, z: float, height: float) -> float:
@@ -85,7 +95,7 @@ func _choose_plant(rng: RandomNumberGenerator, x: float, z: float, side: float, 
 	var ground := path.ground(x, z).x
 	if pick > (0.004 + 0.046 * clump) * (0.12 + 0.88 * path.mountain.woods(x, z, ground)):
 		return ""
-	if _slope(x, z, ground) > 0.8:
+	if _slope(x, z, ground) > 0.8 or not _is_free(Vector2(x, z), 0.8):
 		return ""
 	var choice := rng.randf()
 	return "straw" if choice < 0.62 else "twigs" if choice < 0.86 else "bush"

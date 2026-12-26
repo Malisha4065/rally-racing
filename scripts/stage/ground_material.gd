@@ -41,6 +41,12 @@ func _init(def: StageDef) -> void:
 					load("res://assets/textures/%s_%s.webp" % [layers[layer], map]))
 
 
+## Tells the ground where the lake is, and where the gallery keeps light out.
+func set_plan(plan: PassPlan) -> void:
+	set_shader_parameter("lake", Vector4(plan.lake.x, plan.lake.z, PassPlan.LAKE_RADIUS * 1.25, plan.lake.y if plan.has_lake else -1.0e6))
+	set_shader_parameter("gallery", plan.gallery)
+
+
 ## Shade of cliffs and hills, for the ground beyond the real shadows.
 func set_shade(shade: SunShade) -> void:
 	set_shader_parameter("far_shade", shade.texture)

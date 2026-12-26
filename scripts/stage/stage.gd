@@ -20,6 +20,8 @@ func _init(stage_def: StageDef) -> void:
 	ground = GroundMaterial.new(def)
 	if DaySky.SUNS.has(def.biome):
 		ground.set_shade(SunShade.new(path, DaySky.to_sun(def.biome)))
+	if path.plan:
+		ground.set_plan(path.plan)
 	terrain = Terrain.new(path, ground)
 	road = Road.new(path, ground)
 	add_child(terrain)
@@ -30,6 +32,8 @@ func _init(stage_def: StageDef) -> void:
 		_: forest = Forest.new(path)
 	add_child(forest)
 	add_child(StageMarkers.new(path))
+	if path.plan:
+		add_child(PassBuildings.new(path))
 	progress = path.start_distance()
 
 

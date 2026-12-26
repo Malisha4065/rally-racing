@@ -229,7 +229,7 @@ func _plan_tile(tile: Tile, key: Vector2i) -> void:
 		var density := smoothstep(-0.42, -0.16, grove) * 0.86 + 0.04
 		var saplings := 0.14
 		if path.mountain:
-			var share := path.mountain.woods(x, z, ground.x)
+			var share := path.mountain.woods(x, z, ground.x) * path.plan.woods(x, z, path.locate(x, z))
 			density *= share
 			saplings *= share
 		density *= lerpf(0.45, 1.0, smoothstep(keep_out, keep_out + 6.0, side))
