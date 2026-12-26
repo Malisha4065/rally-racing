@@ -5,6 +5,7 @@ extends Node3D
 var _failures := 0
 var _spec: CarSpec
 var _stage: Stage
+var _sprints := {}  ## Surface -> seconds to 60 km/h.
 
 
 func _ready() -> void:
@@ -18,6 +19,9 @@ func _ready() -> void:
 	_check("snow takes longer to stop on than tarmac", stops[Surface.Type.PACKED_SNOW] > stops[Surface.Type.WET_TARMAC] * 1.25)
 	_check("and ice much longer than snow", stops[Surface.Type.ICE] > stops[Surface.Type.PACKED_SNOW] * 1.4)
 	_check("studs help on ice", bare > stops[Surface.Type.ICE] * 1.3)
+	_check("the ploughed road is quicker than the deep snow beside it",
+			_sprints[Surface.Type.PACKED_SNOW] < _sprints[Surface.Type.SNOW])
+	await _check_slides()
 	_check_road()
 	await _check_banks()
 	print("RESULT: ", "PASS" if _failures == 0 else "%d FAILED" % _failures)
@@ -48,10 +52,50 @@ func _measure(surface: int, studs: bool) -> float:
 	var metres := start.distance_to(car.global_position)
 	print("  %s%s: 0-60 km/h in %.1f s, stops in %.0f m" % [Surface.DATA[surface].name, "" if studs else " without studs", time, metres])
 	_check("gets to 60 km/h", time < 20.0)
+	if studs:
+		_sprints[surface] = time
 	car.queue_free()
 	area.queue_free()
 	await get_tree().physics_frame
 	return metres
+
+
+## Slides under power, as a player with a keyboard does, and then lets go.
+func _check_slides() -> void:
+	var area := TestArea.new()
+	add_child(area)
+	for surface: int in [Surface.Type.WET_TARMAC, Surface.Type.PACKED_SNOW, Surface.Type.ICE]:
+		var car := Car.new(_spec)
+		car.surface_lookup = func(_p: Vector3) -> int: return surface
+		car.fit_studs()
+		add_child(car)
+		car.add_child(PlayerDriver.new(car))
+		car.place(Transform3D(Basis.IDENTITY, Vector3(0, 0.05, 0)))
+		await _wait(0.5)
+		car.linear_velocity = Vector3(0, 0, -75.0 / 3.6)
+		for wheel in car.wheels:
+			wheel.spin = 75.0 / 3.6 / _spec.wheel_radius
+		Input.action_press("steer_right")
+		Input.action_press("throttle")
+		var time := 0.0
+		while absf(car.drift_angle()) < deg_to_rad(20.0) and time < 4.0:
+			await get_tree().physics_frame
+			time += 1.0 / 120.0
+		_check("power brings the tail round on %s" % Surface.DATA[surface].name.to_lower(), time < 4.0)
+		Input.action_release("steer_right")
+		Input.action_release("throttle")
+		var worst := 0.0
+		time = 0.0
+		while (absf(car.drift_angle()) > deg_to_rad(7.0) or absf(car.angular_velocity.y) > 0.15) and time < 5.0:
+			await get_tree().physics_frame
+			time += 1.0 / 120.0
+			worst = maxf(worst, absf(car.drift_angle()))
+		_check("letting go ends the slide (%.0f degrees, %.1f s)" % [rad_to_deg(worst), time],
+				worst < deg_to_rad(45.0) and time < 3.0)
+		car.queue_free()
+		await get_tree().physics_frame
+	area.queue_free()
+	await get_tree().physics_frame
 
 
 func _check_road() -> void:

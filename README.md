@@ -48,11 +48,12 @@ keeps a best time for each.
 Sand grips less than gravel and slows the car, most of all beside the track.
 
 Both cars wear studded tyres on the pass. Wet tarmac grips best there, packed
-snow less, and dark, shiny ice very little. The banks beside the
-road are soft: brushing one slows the car, and leaning on it can help it round.
-The codriver has no words for ice or the gallery yet, so the voice says "caution" and
-the card on screen shows which it is. How much snow falls depends on the
-graphics quality.
+snow less, and dark, shiny ice very little. The steering follows a slide by
+itself, so easing off early ends it. The banks beside the road are soft:
+brushing one slows the car, and leaning on it can help it round. The codriver
+has no words for ice or the gallery yet, so the voice says "caution" and the
+card on screen shows which it is. How much snow falls depends on the graphics
+quality.
 
 ## Cars
 
@@ -101,11 +102,12 @@ The codriver reads each corner before you reach it: a direction and a number.
 
 ## Graphics quality
 
-V cycles through Low, Medium (default), High and Ultra, and the choice is saved.
-Medium is meant for laptops with integrated graphics: about 55 frames per second
-in full screen on Intel Iris Xe. Low holds 60 on the same laptop. High shows far
-more forest at about 37. The desert is lighter: about 47 on High. Both get
-slower when the laptop is hot. Ultra needs a strong graphics card.
+V cycles through Low, Medium (default), High and Ultra, and the choice is
+saved. Medium is meant for laptops with integrated graphics: about 55 frames
+per second in full screen on Intel Iris Xe. Low holds 60 on the same laptop.
+High shows far more forest at about 37. The desert is lighter: about 47 on
+High, and the mountain pass runs at 55 to 60. Ultra needs a strong graphics
+card.
 
 Options > Graphics has more. **Preset** sets everything at once; these can then be
 changed one by one, and choosing a preset or pressing V puts them back:
@@ -114,6 +116,9 @@ changed one by one, and choosing a preset or pressing V puts them back:
   Lower this first when the game is slow.
 - **Shadows:** how sharp they are and how far they reach. Ultra is very heavy.
 - **Edge smoothing:** FXAA is nearly free. MSAA looks better and costs more.
+- **Steady frame rate:** a hot laptop slows its graphics chip down. When the
+  game falls behind for a few seconds, the 3D picture gets fewer pixels, in up
+  to three steps. It gets one step sharper again at the start of the next run.
 - **Contact shading:** soft shade in corners and under things. Costs a lot.
 
 How far trees and grass can be seen always follows the preset.

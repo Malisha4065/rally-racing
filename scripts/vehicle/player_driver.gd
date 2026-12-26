@@ -32,7 +32,13 @@ func _physics_process(dt: float) -> void:
 	wanted *= lerpf(1.0, 0.38, clampf((speed - 6.0) / 38.0, 0.0, 1.0))
 	# Point the front wheels part-way into a slide, as a driver's hands would.
 	if car.forward_speed() > 4.0:
-		wanted += car.drift_angle() / deg_to_rad(car.spec.max_steer_degrees) * 0.45
+		var follow := car.drift_angle() / deg_to_rad(car.spec.max_steer_degrees) * car.self_steer
+		if car.self_steer > 1.0 and wanted * follow > 0.0:
+			# The driver steers against the slide as well. Both together would
+			# throw the car to the other side.
+			wanted = signf(follow) * maxf(absf(wanted), absf(follow))
+		else:
+			wanted += follow
 	wanted = clampf(wanted, -1.0, 1.0)
 	var returning := absf(wanted) < absf(car.steer)
 	car.steer = move_toward(car.steer, wanted, dt * (4.5 if returning else 3.0))

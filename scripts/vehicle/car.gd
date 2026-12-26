@@ -34,6 +34,7 @@ var model: CarModel
 var damage := Damage.new()
 var wheels: Array[Wheel] = []
 var steer_angle := 0.0
+var self_steer := 0.45  ## How far the front wheels follow a slide by themselves.
 var in_snow := 0.0  ## How deep a corner is in a snowbank, 0 to 1.
 
 ## Driver inputs. Steering is -1 (left) to 1 (right), the rest are 0 to 1.
@@ -103,6 +104,9 @@ func _init(car_spec: CarSpec = null) -> void:
 
 ## Changes to studded winter tyres.
 func fit_studs() -> void:
+	# Snow holds the tail so little that the wheels must follow a slide fully.
+	# With less, the car spins as soon as the driver lets go.
+	self_steer = 1.1
 	for type: int in Surface.STUDS:
 		_grip[type] = Surface.DATA[type].grip * spec.tyre_grip.get(type, 1.0) * Surface.STUDS[type]
 

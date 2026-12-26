@@ -140,7 +140,7 @@ static func bastion() -> CarSpec:
 	spec.tyre_grip = {
 		Surface.Type.TARMAC: 0.86, Surface.Type.GRAVEL: 0.98, Surface.Type.GRASS: 1.12,
 		Surface.Type.SAND: 1.20, Surface.Type.PACKED_SAND: 1.08, Surface.Type.MUD: 1.25,
-		Surface.Type.SNOW: 1.18, Surface.Type.PACKED_SNOW: 0.94, Surface.Type.WET_TARMAC: 0.88,
+		Surface.Type.SNOW: 0.94, Surface.Type.PACKED_SNOW: 0.94, Surface.Type.WET_TARMAC: 0.88,
 	}
 	spec.tyre_drag = {Surface.Type.SAND: 0.55, Surface.Type.PACKED_SAND: 0.7, Surface.Type.GRASS: 0.7, Surface.Type.MUD: 0.7, Surface.Type.SNOW: 0.6}
 
