@@ -33,7 +33,7 @@ var zones: Array[StageZone] = []
 func surface_words() -> String:
 	var words: String = Surface.DATA[road_surface].name.to_lower()
 	var is_sandy := zones.any(func(zone: StageZone) -> bool: return zone.kind == StageZone.Kind.DUNES)
-	return words + (" and sand" if is_sandy else "")
+	return words + (" and sand" if is_sandy else ", ice and tarmac" if biome == Biome.WINTER else "")
 
 
 ## Every stage in the game.
@@ -82,22 +82,35 @@ static func varnholt_pass() -> StageDef:
 	def.seed_value = 11
 	def.length = 12000.0
 	def.half_width = 3.3
+	def.road_surface = Surface.Type.PACKED_SNOW
+	def.verge_surface = Surface.Type.SNOW
 	var valley := StageZone.mountain(2000.0, 0.012, 170.0, 130.0, 260.0)
 	valley.quickness = 2.2
 	valley.slowest = 2
 	valley.straights = 0.42
 	valley.straight = Vector2(70.0, 260.0)
+	valley.ice_spacing = 900.0
 	var woods := StageZone.mountain(2000.0, 0.058, 150.0, -50.0)
+	woods.ice_spacing = 650.0
+	var stack := StageZone.hairpins(2000.0, 0.098)
+	stack.banks = 0.65
 	var summit := StageZone.mountain(1500.0, 0.008, 150.0, -190.0, 85.0)
 	summit.quickness = 1.8
 	summit.slowest = 1
+	summit.ice_spacing = 480.0
+	summit.banks = 1.0
 	var descent := StageZone.mountain(3000.0, -0.078, -120.0, 170.0, 130.0)
 	descent.crest_spacing = 320.0
+	descent.ice_spacing = 420.0
+	descent.thaw = 0.55
+	descent.banks = 0.6
 	var village := StageZone.mountain(1500.0, -0.012, 60.0, 40.0, 240.0)
 	village.quickness = 0.7
 	village.straights = 0.3
 	village.straight = Vector2(25.0, 90.0)
 	village.crest_spacing = 500.0
-	def.zones = [valley, woods, StageZone.hairpins(2000.0, 0.098), summit, descent, village]
+	village.ice_spacing = 520.0
+	village.banks = 0.4
+	def.zones = [valley, woods, stack, summit, descent, village]
 	def.max_gradient = 0.15
 	return def

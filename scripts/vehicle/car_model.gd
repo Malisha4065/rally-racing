@@ -2,6 +2,8 @@ class_name CarModel
 extends Node3D
 ## Shows a Blender-made car and moves its wheels, controls and lights.
 
+## Driving here leaves no dust or mud on the car.
+const CLEAN := [Surface.Type.TARMAC, Surface.Type.WET_TARMAC, Surface.Type.SNOW, Surface.Type.PACKED_SNOW, Surface.Type.ICE]
 const WHEEL_TURN := deg_to_rad(230.0)  ## Steering wheel angle at full lock.
 const WIPE_ANGLE := deg_to_rad(96.0)
 const WIPE_TIME := 1.15
@@ -329,7 +331,7 @@ func _process(dt: float) -> void:
 	_turn("Shifter", Vector3.RIGHT, crew.lever_push * 0.16)
 	_turn("Handbrake", Vector3.RIGHT, crew.brake_pull * 0.30)
 
-	if car.wheels[2].grounded and car.wheels[2].surface != Surface.Type.TARMAC:
+	if car.wheels[2].grounded and not car.wheels[2].surface in CLEAN:
 		dirt = minf(dirt + car.linear_velocity.length() * dt / 9000.0, 1.0)
 		if absf(dirt - _shown_dirt) > 0.002:
 			_shown_dirt = dirt

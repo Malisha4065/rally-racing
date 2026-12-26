@@ -74,6 +74,14 @@ func _hurry(on: bool) -> void:
 	forest.hurry = on
 
 
+## Tells a car what it drives on here, and gives it the right tyres.
+func prepare(car: Car) -> void:
+	car.surface_lookup = path.surface_at
+	if def.biome == StageDef.Biome.WINTER:
+		car.fit_studs()
+		car.add_child(Snowbanks.new(car, path))
+
+
 func start_pose() -> Transform3D:
 	return pose_at(path.start_distance())
 

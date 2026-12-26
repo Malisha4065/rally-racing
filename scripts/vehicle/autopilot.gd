@@ -31,7 +31,7 @@ func _physics_process(_dt: float) -> void:
 	var allowed := top_speed
 	var ahead := 0.0
 	while ahead < 170.0:
-		var grip: float = Surface.DATA[path.road_surface(distance + ahead)].grip * 9.8 * pace
+		var grip := car.grip_on(path.road_surface(distance + ahead)) * 9.8 * pace
 		var curvature := absf(path.value_at(path.curvatures, distance + ahead))
 		var corner_speed := sqrt(grip / maxf(curvature, 0.0025))
 		allowed = minf(allowed, sqrt(corner_speed * corner_speed + 2.0 * grip * 0.6 * ahead))

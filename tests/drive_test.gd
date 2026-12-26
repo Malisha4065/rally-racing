@@ -18,7 +18,7 @@ func _ready() -> void:
 	await _stage.load_around(from)
 	var car := Car.new(CarSpec.find(args[3] if args.size() > 3 else ""))
 	car.process_mode = Node.PROCESS_MODE_PAUSABLE
-	car.surface_lookup = _stage.path.surface_at
+	_stage.prepare(car)
 	add_child(car)
 	car.place(_stage.pose_at(from))
 	var pilot := Autopilot.new(car, _stage.path)

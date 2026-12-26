@@ -101,7 +101,7 @@ func _build() -> void:
 	add_child(stage)
 	set_quality(quality)
 	car = Car.new(car_spec)
-	car.surface_lookup = stage.path.surface_at
+	stage.prepare(car)
 	car.freeze = true
 	car.damage.mode = Settings.read("game", "damage", Damage.Mode.FULL)
 	add_child(car)

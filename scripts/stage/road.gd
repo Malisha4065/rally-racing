@@ -28,7 +28,10 @@ func _init(stage_path: StagePath, ground: Material) -> void:
 	path = stage_path
 	material = ground
 	var w := path.def.half_width
-	for offset: float in [0.0, 0.5, 0.8, 1.15, 1.9, w - 0.35, w + 0.5, w + 1.5, w + 2.4, w + 3.6, 9.0, REACH]:
+	var across := [0.0, 0.5, 0.8, 1.15, 1.9, w - 0.35, w + 0.5, w + 1.5, w + 2.4, w + 3.6, 9.0, REACH]
+	if path.def.biome == StageDef.Biome.WINTER:  # Finer where the snowbanks are.
+		across = [0.0, 0.8, 1.6, w - 0.7, w + 0.3, w + 0.65, w + 1.0, w + 1.5, w + 2.1, w + 2.9, w + 4.2, 9.2, REACH]
+	for offset: float in across:
 		_offsets.append(offset)
 		if offset > 0.0:
 			_offsets.insert(0, -offset)
@@ -86,6 +89,9 @@ func _compute(piece: Piece, index: int) -> void:
 	var rows := int(length / STEP) + 1
 	var columns := _offsets.size()
 	var edge := path.def.half_width + 0.5
+	var is_winter := path.def.biome == StageDef.Biome.WINTER
+	# Snowbanks are soft, so cars collide with the ground under them.
+	var firm := PackedVector3Array()
 	# One extra row on each side gives seamless normals.
 	var wide := PackedVector3Array()
 	wide.resize((rows + 2) * columns)
@@ -112,13 +118,22 @@ func _compute(piece: Piece, index: int) -> void:
 				at.y = lerpf(on_road, path.ground(at.x, at.z).x, blend)
 				if c == 0 or c == columns - 1:
 					at.y -= 0.12
+			if is_winter:
+				if r > 0 and r <= rows:
+					firm.append(at)
+				at.y += path.snowbank(distance, signi(int(signf(offset)))) * StagePath.bank_shape(side - path.def.half_width)
 			wide[r * columns + c] = at
 
 	var vertices := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
 	for r in range(1, rows + 1):
-		var sand := path.sand_on_road(clampf(start + (r - 1) * STEP, 0.0, path.road_length()))
+		var here := clampf(start + (r - 1) * STEP, 0.0, path.road_length())
+		var sand := path.sand_on_road(here)
+		var frozen := 1.0
+		if is_winter:  # The same two numbers tell the snowy ground of tarmac and ice.
+			sand = path.value_at(path.thaw, here)
+			frozen = path.value_at(path.ice, here)
 		for c in columns:
 			var i := r * columns + c
 			vertices.append(wide[i])
@@ -126,7 +141,7 @@ func _compute(piece: Piece, index: int) -> void:
 			var along := wide[i + columns] - wide[i - columns]
 			var normal := across.cross(along).normalized()
 			normals.append(normal if normal.y > 0.05 else Vector3.UP)
-			colors.append(Color(minf(absf(_offsets[c]) / 32.0, 1.0), 1.0, sand))
+			colors.append(Color(minf(absf(_offsets[c]) / 32.0, 1.0), 1.0, sand, frozen))
 	var indices := PackedInt32Array()
 	for r in rows - 1:
 		for c in columns - 1:
@@ -134,7 +149,7 @@ func _compute(piece: Piece, index: int) -> void:
 			var far := near + columns
 			indices.append_array([far, far + 1, near, far + 1, near + 1, near])
 	for i in indices:
-		piece.faces.append(vertices[i])
+		piece.faces.append(firm[i] if is_winter else vertices[i])
 	piece.arrays.resize(Mesh.ARRAY_MAX)
 	piece.arrays[Mesh.ARRAY_VERTEX] = vertices
 	piece.arrays[Mesh.ARRAY_NORMAL] = normals

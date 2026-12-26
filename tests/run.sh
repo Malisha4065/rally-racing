@@ -40,6 +40,8 @@ jobs_list=(
 	"bastion-b:--fixed-fps 120 res://tests/drive_test.tscn -- 700 1900 sunfall_basin bastion"
 	"bastion-c:--fixed-fps 120 res://tests/drive_test.tscn -- 5600 6700 sunfall_basin bastion"
 	"bastion-d:--fixed-fps 120 res://tests/drive_test.tscn -- 8400 9500 sunfall_basin bastion"
+	"winter:--fixed-fps 120 res://tests/winter_test.tscn"
+	"winter-bastion:--fixed-fps 120 res://tests/winter_test.tscn -- bastion"
 	"winter-a:--fixed-fps 120 res://tests/drive_test.tscn -- 950 2000 varnholt_pass"
 	"winter-b:--fixed-fps 120 res://tests/drive_test.tscn -- 4100 5100 varnholt_pass"
 	"winter-c:--fixed-fps 120 res://tests/drive_test.tscn -- 5000 6100 varnholt_pass bastion"

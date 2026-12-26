@@ -100,6 +100,17 @@ func _init(car_spec: CarSpec = null) -> void:
 		wheels.append(wheel)
 
 
+## Changes to studded winter tyres.
+func fit_studs() -> void:
+	for type: int in Surface.STUDS:
+		_grip[type] = Surface.DATA[type].grip * spec.tyre_grip.get(type, 1.0) * Surface.STUDS[type]
+
+
+## Peak friction of these tyres on a Surface.Type.
+func grip_on(type: int) -> float:
+	return _grip[type]
+
+
 func _ready() -> void:
 	_ray.exclude = [get_rid()]
 	_ray.collision_mask = 1  # Wheels roll on the ground, not on tree trunks.

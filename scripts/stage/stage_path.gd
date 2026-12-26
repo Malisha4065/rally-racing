@@ -33,6 +33,10 @@ var washes := PackedFloat32Array()  ## The same for dry riverbeds.
 var sand := PackedFloat32Array()  ## 0 = none on the road, 1 = covered.
 var canyon := PackedFloat32Array()  ## 1 where rock walls close in.
 var dunes := PackedFloat32Array()  ## 1 where dunes reach the road.
+var ice := PackedFloat32Array()  ## 1 where a snowy road is frozen over.
+var thaw := PackedFloat32Array()  ## 1 where it has melted down to wet tarmac.
+var snowbanks := PackedFloat32Array()  ## Height of the snow ploughed to the sides.
+var ice_patches: Array[Vector2] = []  ## Where each one starts and ends.
 
 var attempts := 0  ## Pieces tried while laying out, for diagnostics.
 
@@ -325,6 +329,50 @@ func _set_elevation() -> void:
 		points[i] = Vector3(_flat[i].x, heights[i], _flat[i].y)
 	if def.biome == StageDef.Biome.WINTER:
 		mountain = MountainRelief.new(def, points, _zone_at)
+		_lay_snow()
+
+
+## Decides where the snowy road is icy, where it has thawed, and how high the
+## snow lies beside it.
+func _lay_snow() -> void:
+	var count := points.size()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = def.seed_value + 11
+	ice.resize(count)
+	thaw.resize(count)
+	snowbanks.resize(count)
+	for i in count:
+		snowbanks[i] = _zone_at(i * SPACING).banks
+	var at := RUN_OFF + 80.0
+	while at < finish_distance_for(count) - 80.0:
+		var stretch := rng.randf_range(110.0, 260.0)
+		if rng.randf() < _zone_at(at).thaw and _zone_at(at + stretch).thaw > 0.0:
+			for i in range(int(at / SPACING), int((at + stretch) / SPACING)):
+				thaw[i] = 1.0
+		at += stretch
+	at = RUN_OFF + 420.0
+	while at < finish_distance_for(count) - 150.0:
+		var zone := _zone_at(at)
+		var length := rng.randf_range(32.0, 62.0)
+		if zone.ice_spacing <= 0.0 or not _allows_ice(at, length):
+			at += 12.0
+			continue
+		ice_patches.append(Vector2(at, at + length))
+		for i in range(int(at / SPACING), int((at + length) / SPACING)):
+			ice[i] = 1.0
+			thaw[i] = 0.0
+		at += length + zone.ice_spacing * rng.randf_range(0.6, 1.4)
+	ice = _smoothed(ice, 2)
+	thaw = _smoothed(thaw, 3)
+	snowbanks = _smoothed(snowbanks, 20)
+
+
+## Never in a hairpin, nor where braking for one: that would only be cruel.
+func _allows_ice(at: float, length: float) -> bool:
+	for i in range(int(at / SPACING), int((at + length + 45.0) / SPACING)):
+		if absf(curvatures[i]) > 0.034:
+			return false
+	return true
 
 
 ## A mountain road climbs steadily, with less slope in its tightest bends.
@@ -447,6 +495,12 @@ func _reverse() -> void:
 	washes.reverse()
 	for i in washes.size():
 		washes[i] = length - washes[i]
+	ice.reverse()
+	thaw.reverse()
+	snowbanks.reverse()
+	ice_patches.reverse()
+	for i in ice_patches.size():
+		ice_patches[i] = Vector2(length - ice_patches[i].y, length - ice_patches[i].x)
 	sand.reverse()
 	canyon.reverse()
 	dunes.reverse()
@@ -560,7 +614,8 @@ func ground(x: float, z: float) -> Vector2:
 	var edge := def.half_width + 1.8
 	var wild := smoothstep(edge, 31.0, place.x)
 	var ditch := (place.x - edge - 0.6) / 0.8
-	var height := lerpf(road, natural, wild) - 0.32 * exp(-ditch * ditch)
+	# Snow fills the ditch.
+	var height := lerpf(road, natural, wild) - (0.0 if mountain else 0.32 * exp(-ditch * ditch))
 	return Vector2(height + relief.height(x, z, place.x) if relief else height, place.x)
 
 
@@ -577,13 +632,36 @@ func surface_at(position: Vector3) -> int:
 	var place := locate(position.x, position.z)
 	if place.x > def.half_width + 0.35:
 		return def.verge_surface
-	return road_surface(place.y * SPACING)
+	var surface := road_surface(place.y * SPACING)
+	# The plough leaves some snow along the edges of the tarmac.
+	if surface == Surface.Type.WET_TARMAC and place.x > def.half_width - 0.7:
+		return def.road_surface
+	return surface
 
 
 ## What the track is made of at a distance along it.
 func road_surface(distance: float) -> int:
+	if not ice.is_empty():
+		if value_at(ice, distance) > 0.5:
+			return Surface.Type.ICE
+		if value_at(thaw, distance) > 0.5:
+			return Surface.Type.WET_TARMAC
 	return Surface.Type.PACKED_SAND if sand_on_road(distance) > 0.5 else def.road_surface
 
 
 func sand_on_road(distance: float) -> float:
 	return value_at(sand, distance) if not sand.is_empty() else 0.0
+
+
+## Height of the ploughed snow at a distance along the road. side is -1 on the
+## left and 1 on the right.
+func snowbank(distance: float, side: int) -> float:
+	if snowbanks.is_empty():
+		return 0.0
+	var lumps := _rough.get_noise_2d(distance * 0.45, side * 60.0) * 0.30 + _detail.get_noise_2d(distance * 0.5, side * 90.0) * 0.35
+	return maxf(value_at(snowbanks, distance) * (1.0 + lumps), 0.0)
+
+
+## Cross-section of a snowbank, 0 to 1. out is metres from the edge of the road.
+static func bank_shape(out: float) -> float:
+	return smoothstep(0.35, 1.5, out) * (1.0 - 0.72 * smoothstep(1.9, 4.2, out))

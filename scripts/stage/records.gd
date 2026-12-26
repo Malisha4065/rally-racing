@@ -5,7 +5,8 @@ static var file_path := "user://records.cfg"  ## Tests use a file of their own.
 
 
 static func key(def: StageDef, car: CarSpec) -> String:
-	return "%d-%d%s-%s" % [def.seed_value, def.length, "-reversed" if def.reversed else "", car.model]
+	return "%d-%d%s%s-%s" % [def.seed_value, def.length, "-reversed" if def.reversed else "",
+			"-snow" if def.biome == StageDef.Biome.WINTER else "", car.model]
 
 
 ## Returns {} when the stage has not been finished yet.

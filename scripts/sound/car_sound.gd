@@ -225,7 +225,7 @@ func _process(dt: float) -> void:
 			continue
 		var rolling := maxf(speed, absf(wheel.spin) * car.spec.wheel_radius * 0.7)
 		var amount := clampf(rolling / 32.0, 0.0, 1.2) * 0.25
-		if wheel.surface == Surface.Type.GRASS or wheel.surface == Surface.Type.SNOW:
+		if wheel.surface in [Surface.Type.GRASS, Surface.Type.SNOW, Surface.Type.PACKED_SNOW, Surface.Type.ICE]:
 			grass += amount
 		elif wheel.surface == Surface.Type.SAND or wheel.surface == Surface.Type.PACKED_SAND:
 			sand += amount
