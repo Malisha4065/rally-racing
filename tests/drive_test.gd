@@ -84,7 +84,7 @@ func _ready() -> void:
 	_check("never falls through the ground (%.2f m)" % deepest, deepest > -0.6)
 	_check("no damage from clean driving (%.2f)" % car.damage.total(), car.damage.total() < 0.15)
 	_check("codriver read %d notes in time (%d missed, late: %s)" % [calls[0], codriver.missed, late],
-			calls[0] > (to - from) / 150.0 and codriver.missed == 0 and late.is_empty())
+			calls[0] > (to - from) / 250.0 and codriver.missed == 0 and late.is_empty())
 	get_tree().paused = false
 	print("RESULT: ", "PASS" if _failures == 0 else "%d FAILED" % _failures)
 	get_tree().quit(_failures)

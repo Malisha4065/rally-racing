@@ -2,7 +2,7 @@ class_name StageDef
 extends Resource
 ## Recipe for a stage. The same recipe always builds the same road.
 
-enum Biome { FOREST, DESERT }
+enum Biome { FOREST, DESERT, WINTER }
 
 @export var id := "hollow_pines"
 @export var biome := Biome.FOREST
@@ -38,7 +38,7 @@ func surface_words() -> String:
 
 ## Every stage in the game.
 static func all() -> Array[StageDef]:
-	return [StageDef.new(), sunfall_basin()]
+	return [StageDef.new(), sunfall_basin(), varnholt_pass()]
 
 
 ## The stage with that id, or the first one.
@@ -70,4 +70,34 @@ static func sunfall_basin() -> StageDef:
 	def.hill_height = 34.0
 	def.hill_size = 950.0
 	def.max_gradient = 0.11
+	return def
+
+
+static func varnholt_pass() -> StageDef:
+	var def := StageDef.new()
+	def.id = "varnholt_pass"
+	def.biome = Biome.WINTER
+	def.display_name = "Varnholt Pass"
+	def.location = "Mountain pass, still being built"
+	def.seed_value = 11
+	def.length = 12000.0
+	def.half_width = 3.3
+	var valley := StageZone.mountain(2000.0, 0.012, 170.0, 130.0, 260.0)
+	valley.quickness = 2.2
+	valley.slowest = 2
+	valley.straights = 0.42
+	valley.straight = Vector2(70.0, 260.0)
+	var woods := StageZone.mountain(2000.0, 0.058, 150.0, -50.0)
+	var summit := StageZone.mountain(1500.0, 0.008, 150.0, -190.0, 85.0)
+	summit.quickness = 1.8
+	summit.slowest = 1
+	var descent := StageZone.mountain(3000.0, -0.078, -120.0, 170.0, 130.0)
+	descent.crest_spacing = 320.0
+	var village := StageZone.mountain(1500.0, -0.012, 60.0, 40.0, 240.0)
+	village.quickness = 0.7
+	village.straights = 0.3
+	village.straight = Vector2(25.0, 90.0)
+	village.crest_spacing = 500.0
+	def.zones = [valley, woods, StageZone.hairpins(2000.0, 0.098), summit, descent, village]
+	def.max_gradient = 0.15
 	return def

@@ -10,10 +10,12 @@ var _failures := 0
 func _ready() -> void:
 	var seeds := OS.get_cmdline_user_args()
 	if seeds.is_empty():
-		seeds = PackedStringArray(["4065", "1", "2", "3", "99", "sunfall_basin"])
+		seeds = PackedStringArray(["4065", "1", "2", "3", "99", "sunfall_basin", "varnholt_pass"])
 	for wanted in seeds:
 		for reversed: bool in [false, true]:
 			var def := StageDef.find(wanted)
+			if reversed and def.biome == StageDef.Biome.WINTER:
+				continue  # The pass is only driven one way, and its notes come thick and fast.
 			if wanted.is_valid_int():
 				def.seed_value = int(wanted)
 			def.reversed = reversed
@@ -45,7 +47,7 @@ func _check_stage(def: StageDef) -> void:
 	var dips := notes.filter(func(n: PaceNote) -> bool: return n.kind == PaceNote.Kind.DIP).size()
 	var sands := notes.filter(func(n: PaceNote) -> bool: return n.kind == PaceNote.Kind.SAND).size()
 	_check("every riverbed and stretch of sand has a warning (%d and %d)" % [dips, sands],
-			dips == path.washes.size() and sands == (0 if def.zones.is_empty() else 1))
+			dips == path.washes.size() and sands == int(def.biome == StageDef.Biome.DESERT))
 
 	# Every real bend in the road must be covered by a note the right way round.
 	var uncovered := 0

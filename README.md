@@ -3,7 +3,7 @@
 A desktop rally game made with Godot 4.8, with models made in Blender.
 All cars, brands and sponsors are fictional.
 
-**Status:** early development. Two complete stages are playable, one in a forest and one in a desert.
+**Status:** early development. Two complete stages are playable, one in a forest and one in a desert. A winter mountain pass is being built.
 
 ## Run it
 
@@ -43,6 +43,7 @@ keeps a best time for each.
 |---|---|---|---|
 | Hollow Pines | Pine forest | 10 km | Narrow gravel, tight bends, trees close by |
 | Sunfall Basin | Canyon desert | 12 km | Flat-out plains, a canyon, a sea of sand, dry riverbeds, a narrow pass |
+| Varnholt Pass (being built) | Winter mountain | 12 km | A 300 m climb over ten hairpins, a summit road above a long drop, a fast descent. The route is ready, the snow comes next |
 
 Sand grips less than gravel and slows the car, most of all beside the track.
 

@@ -42,6 +42,7 @@ var _hills := FastNoiseLite.new()
 var _detail := FastNoiseLite.new()
 var _rough := FastNoiseLite.new()
 var relief: DesertRelief  ## Only on desert stages.
+var mountain: MountainRelief  ## Only on winter stages.
 
 
 func _init(stage: StageDef) -> void:
@@ -145,16 +146,14 @@ func _zone_at(distance: float) -> StageZone:
 
 
 func _random_piece(rng: RandomNumberGenerator, heading: float, corner: Bend, zone: StageZone) -> PackedFloat32Array:
+	if zone and zone.kind == StageZone.Kind.HAIRPINS:
+		return _hairpin_piece(rng, heading, corner, zone)
 	var piece := PackedFloat32Array()
 	if rng.randf() < (zone.straights if zone else 0.36):
 		var straight := rng.randf_range(30.0, lerpf(260.0, 110.0, def.twistiness))
 		if zone:
 			straight = rng.randf_range(zone.straight.x, zone.straight.y)
-		var bend := rng.randf_range(-0.0018, 0.0018)
-		var count := int(straight / SPACING)
-		for i in count:
-			piece.append(bend * sin(PI * i / count))
-		return piece
+		return _straight_piece(rng, straight)
 
 	# Fast grades are common on flowing stages, slow ones on technical stages.
 	var speed_bias := 1.0 / zone.quickness if zone else lerpf(0.75, 1.7, def.twistiness)
@@ -171,9 +170,39 @@ func _random_piece(rng: RandomNumberGenerator, heading: float, corner: Bend, zon
 		_: angle = rng.randf_range(16.0, 48.0)
 	# Turn back when the road has swung too far from its overall direction.
 	var side := 1 if rng.randf() < 0.5 else -1
-	if absf(heading + side * deg_to_rad(angle)) > deg_to_rad(115.0):
+	if absf(heading + side * deg_to_rad(angle)) > deg_to_rad(zone.swing if zone else 115.0):
 		side = -1 if heading > 0.0 else 1
 
+	return _bend_piece(rng, corner, side, grade, angle)
+
+
+## Almost straight, as real roads are.
+func _straight_piece(rng: RandomNumberGenerator, metres: float) -> PackedFloat32Array:
+	var piece := PackedFloat32Array()
+	var bend := rng.randf_range(-0.0018, 0.0018)
+	var count := int(metres / SPACING)
+	for i in count:
+		piece.append(bend * sin(PI * i / count))
+	return piece
+
+
+## Climbs a slope from side to side. The straights slant, so the gap between
+## two of them grows as fast as the difference in height.
+func _hairpin_piece(rng: RandomNumberGenerator, heading: float, corner: Bend, zone: StageZone) -> PackedFloat32Array:
+	const SLANT := 77.0
+	var slant := rad_to_deg(heading)
+	var is_slanted := absf(slant) > SLANT - 12.0
+	if is_slanted and not corners.is_empty() and corners[-1].end >= (_flat.size() - 1) * SPACING:
+		return _straight_piece(rng, rng.randf_range(zone.straight.x, zone.straight.y))
+	var side := -1 if slant > 0.0 else 1
+	if is_slanted:
+		return _bend_piece(rng, corner, side, 0, absf(slant) + SLANT + rng.randf_range(-4.0, 4.0))
+	# The way in: turn across the slope first.
+	return _bend_piece(rng, corner, -side, 2, SLANT - absf(slant) + rng.randf_range(-4.0, 4.0))
+
+
+func _bend_piece(rng: RandomNumberGenerator, corner: Bend, side: int, grade: int, angle: float) -> PackedFloat32Array:
+	var piece := PackedFloat32Array()
 	var radius: float = GRADE_RADIUS[grade] * rng.randf_range(0.93, 1.12)
 	var turn := deg_to_rad(angle)
 	var ease_length := clampf(radius * 0.35, 6.0, 34.0)
@@ -260,8 +289,11 @@ func _centre_on_origin() -> void:
 func _set_elevation() -> void:
 	var count := _flat.size()
 	var heights := PackedFloat32Array()
-	for point in _flat:
-		heights.append(natural_height(point.x, point.y))
+	if def.biome == StageDef.Biome.WINTER:
+		heights = _mountain_heights()
+	else:
+		for point in _flat:
+			heights.append(natural_height(point.x, point.y))
 	for _pass in 3:
 		heights = _smoothed(heights, int(44.0 / SPACING))
 	var step := def.max_gradient * SPACING
@@ -291,6 +323,19 @@ func _set_elevation() -> void:
 	points.resize(count)
 	for i in count:
 		points[i] = Vector3(_flat[i].x, heights[i], _flat[i].y)
+	if def.biome == StageDef.Biome.WINTER:
+		mountain = MountainRelief.new(def, points, _zone_at)
+
+
+## A mountain road climbs steadily, with less slope in its tightest bends.
+func _mountain_heights() -> PackedFloat32Array:
+	var heights := PackedFloat32Array()
+	var height := 0.0
+	for i in _flat.size():
+		var ease := lerpf(1.0, 0.35, smoothstep(0.02, 0.05, absf(curvatures[i])))
+		height += _zone_at(i * SPACING).climb * ease * SPACING
+		heights.append(height + 2.6 * _detail.get_noise_1d(i * 0.13))
+	return heights
 
 
 ## Marks canyons and dunes, and shapes the road through dunes and riverbeds.
@@ -421,6 +466,8 @@ func _index_points() -> void:
 
 
 func natural_height(x: float, z: float) -> float:
+	if mountain:
+		return mountain.height(x, z) + _detail.get_noise_2d(x, z) * 0.9
 	return _hills.get_noise_2d(x, z) * def.hill_height + _detail.get_noise_2d(x, z) * 1.3
 
 

@@ -15,6 +15,11 @@ const COUNTRIES := {
 		"trees": ["column_a", "column_b", "yucca_a", "yucca_b"],
 		"picture_room": 4.0, "match": Vector3(0.95, 0.95, 0.95),
 	},
+	StageDef.Biome.WINTER: {
+		"model": "forest", "atlas": "foliage", "pictures": "impostors", "stone": "rock",
+		"trees": ["spruce_a", "spruce_b", "pine_a", "pine_b"],
+		"picture_room": 2.0, "match": Vector3(0.70, 0.75, 1.22),
+	},
 }
 
 var near_to := 26.0  ## Full-detail trees end here (metres).
