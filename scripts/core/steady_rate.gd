@@ -7,7 +7,7 @@ extends Node
 
 signal changed
 
-const SHARES := [1.0, 0.88, 0.77]  ## Of the chosen height.
+const SHARES := [1.0, 0.88, 0.77, 0.68]  ## Of the chosen height.
 const FEWEST_LINES := 450.0
 const WATCH := 4.0  ## Seconds to look at before deciding,
 const SETTLE := 3.0  ## and to leave alone after a change.
@@ -17,6 +17,7 @@ const BUSY := 0.75  ## if the graphics chip works for this much of the time.
 var step := 0
 var on := true
 var watching := false  ## Only while driving.
+var _screen_rate := 60.0
 var _time := 0.0
 var _frames := 0
 var _gpu := 0.0
@@ -39,6 +40,9 @@ func set_on(value: bool) -> void:
 
 
 func _ready() -> void:
+	# Asking the screen can take 10 ms, so only once.
+	var rate := DisplayServer.screen_get_refresh_rate()
+	_screen_rate = minf(rate, 60.0) if rate > 0.0 else 60.0
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 
 
@@ -90,10 +94,8 @@ func share(lines: float) -> float:
 
 
 ## Seconds a frame may take: as the player limits it, or as the screen shows it.
-static func wanted_frame() -> float:
-	var rate := DisplayServer.screen_get_refresh_rate()
-	rate = 60.0 if rate <= 0.0 else minf(rate, 60.0)
-	return 1.0 / (minf(rate, Engine.max_fps) if Engine.max_fps > 0 else rate)
+func wanted_frame() -> float:
+	return 1.0 / (minf(_screen_rate, Engine.max_fps) if Engine.max_fps > 0 else _screen_rate)
 
 
 func _forget() -> void:

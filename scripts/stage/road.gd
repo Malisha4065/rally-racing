@@ -8,6 +8,7 @@ const BEHIND := 250.0
 const AHEAD := 800.0
 const MAX_JOBS := 2
 const LOADING_JOBS := 8
+const SOLID_PARTS := 3  ## A piece is made solid bit by bit, one per frame.
 const REACH := 12.0  ## How far the mesh extends to each side.
 
 class Piece:
@@ -16,6 +17,7 @@ class Piece:
 	var task := -1
 	var mesh: MeshInstance3D
 	var body: StaticBody3D
+	var solid_parts := 0
 
 var path: StagePath
 var material: Material
@@ -50,6 +52,11 @@ func stream(distance: float) -> void:
 	var to := clampi(int((distance + AHEAD) / PIECE), 0, last)
 	var running := 0
 	var built := false
+	for piece: Piece in _pieces.values():
+		if piece.mesh and piece.solid_parts < SOLID_PARTS:
+			_make_solid(piece)
+			built = true
+			break
 	for index: int in _pieces.keys():
 		var piece: Piece = _pieces[index]
 		if piece.task >= 0:
@@ -62,7 +69,8 @@ func stream(distance: float) -> void:
 			built = true
 		if index < from or index > to:
 			piece.mesh.queue_free()
-			piece.body.queue_free()
+			if piece.body:
+				piece.body.queue_free()
 			_pieces.erase(index)
 	var here := clampi(int(distance / PIECE), from, to)
 	for ring in to - from + 1:
@@ -79,7 +87,7 @@ func stream(distance: float) -> void:
 
 func is_ready_at(distance: float) -> bool:
 	var piece: Piece = _pieces.get(int(distance / PIECE))
-	return piece != null and piece.body != null
+	return piece != null and piece.solid_parts == SOLID_PARTS
 
 
 ## Runs on a worker thread.
@@ -173,13 +181,25 @@ func _build(piece: Piece) -> void:
 	piece.mesh.mesh = mesh
 	piece.mesh.material_override = material
 	add_child(piece.mesh)
+	piece.arrays = []
+	while hurry and piece.solid_parts < SOLID_PARTS:
+		_make_solid(piece)
+
+
+## Preparing the shape of a whole piece takes 10 ms, which can be felt.
+func _make_solid(piece: Piece) -> void:
+	var triangles := piece.faces.size() / 3
+	var from := triangles * piece.solid_parts / SOLID_PARTS * 3
+	var to := triangles * (piece.solid_parts + 1) / SOLID_PARTS * 3
 	var shape := ConcavePolygonShape3D.new()
 	shape.backface_collision = true
-	shape.set_faces(piece.faces)
+	shape.set_faces(piece.faces.slice(from, to))
 	var collider := CollisionShape3D.new()
 	collider.shape = shape
-	piece.body = StaticBody3D.new()
+	if not piece.body:
+		piece.body = StaticBody3D.new()
+		add_child(piece.body)
 	piece.body.add_child(collider)
-	add_child(piece.body)
-	piece.arrays = []
-	piece.faces = PackedVector3Array()
+	piece.solid_parts += 1
+	if piece.solid_parts == SOLID_PARTS:
+		piece.faces = PackedVector3Array()
