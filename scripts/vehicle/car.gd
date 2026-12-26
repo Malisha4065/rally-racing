@@ -24,6 +24,7 @@ class Wheel:
 	var normal := Vector3.UP
 	var surface := Surface.Type.GRAVEL
 	var slip := 0.0  ## 1 = at the grip limit, more = sliding.
+	var skid := Vector3.ZERO  ## m/s of the rubber over the ground.
 	var hub: Node3D  ## Moves with suspension and steering.
 	var visual: Node3D  ## Child of hub that also spins.
 
@@ -35,7 +36,8 @@ var damage := Damage.new()
 var wheels: Array[Wheel] = []
 var steer_angle := 0.0
 var self_steer := 0.45  ## How far the front wheels follow a slide by themselves.
-var in_snow := 0.0  ## How deep a corner is in a snowbank, 0 to 1.
+var in_snow := 0.0  ## How deep a corner is in a snowbank, 0 to 1,
+var snow_side := Vector3.ZERO  ## and which corner, in car space.
 
 ## Driver inputs. Steering is -1 (left) to 1 (right), the rest are 0 to 1.
 var throttle := 0.0
@@ -324,6 +326,7 @@ func _update_tyres(dt: float) -> void:
 	for i in 4:
 		var wheel := wheels[i]
 		wheel.spin = spins[i]
+		wheel.skid = forwards[i] * (roll_speed[i] - spins[i] * radius) + sides[i] * side_speed[i]
 		if wheel.grounded:
 			apply_force(forwards[i] * force_long[i] + sides[i] * force_lat[i],
 					wheel.contact - global_position)

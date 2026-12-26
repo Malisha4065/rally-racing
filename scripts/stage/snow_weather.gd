@@ -21,6 +21,7 @@ class Veil:
 	var luck := 0.0
 
 var wind := 0.0  ## 0 to 1 at the car, for the sound and the ground.
+var blow := Vector3.ZERO  ## m/s and which way.
 var snowfall := 0.0
 var in_gallery := 0.0
 
@@ -93,7 +94,7 @@ func _process(dt: float) -> void:
 		snowfall = lerpf(snowfall, _path.value_at(_path.snowfall, distance), follow)
 		in_gallery = _path.plan.in_gallery(distance, 6.0)
 	var gust := 0.75 + 0.25 * sin(Time.get_ticks_msec() * 0.0007) * sin(Time.get_ticks_msec() * 0.00043)
-	var blow := WIND_WAY * lerpf(CALM, GALE, wind) * gust + Vector3.DOWN * 1.5
+	blow = WIND_WAY * lerpf(CALM, GALE, wind) * gust + Vector3.DOWN * 1.5
 	_travelled += blow * dt
 	_snow.set_shader_parameter("travelled", _travelled)
 	_snow.set_shader_parameter("wind", blow)
@@ -102,11 +103,11 @@ func _process(dt: float) -> void:
 	_snow.set_shader_parameter("to_car", Projection(_car.get_global_transform_interpolated().affine_inverse()))
 	_ground.set_shader_parameter("blowing", wind * (1.0 - 0.8 * in_gallery))
 	_environment.fog_density = lerpf(CLEAR_AIR, THICK_AIR, snowfall * snowfall * (0.35 + 0.65 * wind))
-	_drag_veils(dt, camera, blow)
+	_drag_veils(dt, camera)
 
 
 ## Each veil runs before the wind, close to the ground, and then dies down.
-func _drag_veils(dt: float, camera: Camera3D, blow: Vector3) -> void:
+func _drag_veils(dt: float, camera: Camera3D) -> void:
 	var many := _drift.multimesh
 	var shown := many.visible_instance_count
 	var strength := smoothstep(0.25, 0.9, wind) * (1.0 - in_gallery)
@@ -123,7 +124,7 @@ func _drag_veils(dt: float, camera: Camera3D, blow: Vector3) -> void:
 			if spawned >= 3:
 				continue
 			spawned += 1
-			_start_veil(veil, eye, ahead, blow)
+			_start_veil(veil, eye, ahead)
 		var part := veil.age / veil.life
 		var spot := veil.from.lerp(veil.to, part)
 		var along := (veil.to - veil.from).normalized()
@@ -138,7 +139,7 @@ func _drag_veils(dt: float, camera: Camera3D, blow: Vector3) -> void:
 		many.set_instance_custom_data(i, Color(sin(PI * part) * strength, veil.luck, 0.0))
 
 
-func _start_veil(veil: Veil, eye: Vector3, ahead: Vector3, blow: Vector3) -> void:
+func _start_veil(veil: Veil, eye: Vector3, ahead: Vector3) -> void:
 	var spot := eye + ahead * _rng.randf_range(6.0, 62.0) + ahead.cross(Vector3.UP).normalized() * _rng.randf_range(-26.0, 26.0)
 	veil.age = 0.0
 	veil.life = _rng.randf_range(1.6, 3.0)

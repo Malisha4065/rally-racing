@@ -123,6 +123,8 @@ changed one by one, and choosing a preset or pressing V puts them back:
   game falls behind for a few seconds, the 3D picture gets fewer pixels, in up
   to three steps. It gets one step sharper again at the start of the next run.
 - **Contact shading:** soft shade in corners and under things. Costs a lot.
+- **Dust and spray:** what the wheels throw up: dust and stones, powder snow, or
+  water on wet tarmac. Less of it, or Off, helps most in long slides.
 
 How far trees and grass can be seen always follows the preset.
 

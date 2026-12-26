@@ -47,7 +47,9 @@ func _press(at: Vector3) -> void:
 	if hold <= 0.0:
 		return
 	var soft := smoothstep(0.0, 1.3, into)
-	_car.in_snow = maxf(_car.in_snow, soft * hold)
+	if soft * hold > _car.in_snow:
+		_car.in_snow = soft * hold
+		_car.snow_side = _car.global_transform.affine_inverse() * at
 	var heading := _path.value_at(_path.headings, distance)
 	var outward := Vector3(cos(heading), 0.0, sin(heading)) * side
 	var arm := at - _car.global_position

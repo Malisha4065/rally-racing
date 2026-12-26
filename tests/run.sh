@@ -26,6 +26,7 @@ jobs_list=(
 	"run:--fixed-fps 120 res://tests/run_test.tscn"
 	"damage:--fixed-fps 120 res://tests/damage_test.tscn"
 	"steady:res://tests/steady_test.tscn"
+	"spray:--fixed-fps 60 res://tests/spray_test.tscn"
 	"menu:--fixed-fps 120 res://tests/menu_test.tscn"
 	"camera:--fixed-fps 120 res://tests/camera_test.tscn"
 	"forest:--fixed-fps 120 res://tests/forest_test.tscn"

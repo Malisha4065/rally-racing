@@ -50,6 +50,10 @@ func _ready() -> void:
 			and _value("Edge smoothing") == "FXAA" and _value("Contact shading") == "Off")
 	_press("Contact shading")
 	_check("contact shading works by itself", _game._sky.environment.ssao_enabled and _game.quality == Quality.Level.HIGH)
+	_press("Dust and spray")
+	_check("dust works by itself", _game.spray._share == 1.0 and _game.quality == Quality.Level.HIGH)
+	_press("Dust and spray")
+	_check("and can be off", not _game.spray.visible)
 	_press("Edge smoothing")
 	_check("edge smoothing works by itself", get_viewport().msaa_3d == Viewport.MSAA_2X
 			and get_viewport().screen_space_aa == Viewport.SCREEN_SPACE_AA_DISABLED)

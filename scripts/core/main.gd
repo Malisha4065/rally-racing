@@ -13,6 +13,7 @@ var stage_def: StageDef  ## Tests may set one first. Otherwise the last one chos
 var car_spec: CarSpec  ## The same for the car.
 var stage: Stage
 var weather: SnowWeather  ## Only on the mountain pass.
+var spray: WheelSpray
 var car: Car
 var camera: CarCamera
 var codriver: Codriver
@@ -99,7 +100,8 @@ func _change(def: StageDef, spec: CarSpec) -> void:
 
 ## Makes the stage, the car and everything that belongs to them.
 func _build() -> void:
-	weather = null  # It went with the last stage.
+	weather = null  # These went with the last stage.
+	spray = null
 	_sky = DaySky.new(stage_def.biome)
 	add_child(_sky)
 	stage = Stage.new(stage_def)
@@ -127,6 +129,9 @@ func _build() -> void:
 		weather = SnowWeather.new(stage.path, car, stage.ground, _sky.environment)
 		stage.add_child(weather)
 		_set_weather_detail()
+	spray = WheelSpray.new(car, stage.def.biome, stage.ground, _sky.sun)
+	stage.add_child(spray)
+	_set_spray_detail()
 	codriver = Codriver.new(stage.path)
 	codriver.load_settings()
 	add_child(codriver)
@@ -268,6 +273,8 @@ func _process(dt: float) -> void:
 	if weather:
 		sound.open_wind_strength = 0.25 + 1.5 * weather.wind * (1.0 - 0.6 * weather.in_gallery)
 		SoundBuses.set_echo(weather.in_gallery)
+		spray.wind = weather.blow * (1.0 - weather.in_gallery)
+		spray.roof = weather.in_gallery
 	sound.set_inside(camera.current and camera.view == CarCamera.View.COCKPIT)
 	_hud.set_compact(camera.view == CarCamera.View.COCKPIT)
 	_reset_wait -= dt
@@ -299,12 +306,18 @@ func set_quality(level: Quality.Level) -> void:
 	Quality.apply(level, get_viewport(), _sky, stage.terrain, stage.forest)
 	stage.ground.set_shadow_reach(_sky.sun.directional_shadow_max_distance if _sky.sun.shadow_enabled else 1.0)
 	_set_weather_detail()
+	_set_spray_detail()
 	_fit_window()
 
 
 func _set_weather_detail() -> void:
 	if weather:
 		weather.set_detail(Quality.PRESETS[quality].flakes, Quality.PRESETS[quality].veils)
+
+
+func _set_spray_detail() -> void:
+	if spray:
+		spray.set_detail(Quality.SPRAY[Quality.part_of(quality, "spray")])
 
 
 func _fit_window() -> void:
