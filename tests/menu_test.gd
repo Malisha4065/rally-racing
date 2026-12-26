@@ -71,6 +71,10 @@ func _ready() -> void:
 	_press("Frame rate limit")
 	_press("Frame rate limit")
 	_check("frame rate limit can be turned off again", Engine.max_fps == 0 and Settings.read("graphics", "max_fps", -1) == 0)
+	_press("Steady frame rate")
+	_check("steady frame rate can be turned off", not _game.steady.on and not SteadyRate.saved())
+	_press("Steady frame rate")
+	_check("and on again", _game.steady.on and SteadyRate.saved())
 	_check("a resolution is the same in a window and in full screen",
 			roundi(Quality.render_scale(600, 900) * 900) == 600 and roundi(Quality.render_scale(600, 1080) * 1080) == 600)
 	_check("never draws more than the window shows", Quality.render_scale(600, 480) == 1.0

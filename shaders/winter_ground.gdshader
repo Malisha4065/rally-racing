@@ -57,11 +57,14 @@ void fragment() {
 	}
 	vec2 bump = (surface.rg * 2.0 - 1.0) * 0.75;
 	// Larger drifts, which catch the low sun from further away.
-	float reach = 1.3;
-	float here = texture(noise_tex, p / vec2(19.0, 31.0)).r;
-	vec2 wave = vec2(texture(noise_tex, (p + vec2(reach, 0.0)) / vec2(19.0, 31.0)).r,
-			texture(noise_tex, (p + vec2(0.0, reach)) / vec2(19.0, 31.0)).r) - here;
-	vec2 slope = wave * (0.15 + 0.6 * broad) * (1.0 - smoothstep(60.0, 260.0, eye));
+	vec2 slope = vec2(0.0);
+	if (eye < 260.0) {
+		float reach = 1.3;
+		float here = texture(noise_tex, p / vec2(19.0, 31.0)).r;
+		vec2 wave = vec2(texture(noise_tex, (p + vec2(reach, 0.0)) / vec2(19.0, 31.0)).r,
+				texture(noise_tex, (p + vec2(0.0, reach)) / vec2(19.0, 31.0)).r) - here;
+		slope = wave * (0.15 + 0.6 * broad) * (1.0 - smoothstep(60.0, 260.0, eye));
+	}
 	float shine = 0.35;
 
 	// Rock where it is too steep for snow to lie, with snow on its ledges.
@@ -69,7 +72,7 @@ void fragment() {
 	// Far away the ground is coarser, which makes it look less steep than it is.
 	float distant = smoothstep(80.0, 700.0, eye);
 	float shape_near = mid * 0.5 + small * 0.25 + broad * 0.5;
-	float shape_far = texture(noise_tex, p.yx / 610.0).r * 0.75 + broad * 0.35 + mid * 0.15;
+	float shape_far = distant > 0.0 ? texture(noise_tex, p.yx / 610.0).r * 0.75 + broad * 0.35 + mid * 0.15 : 0.0;
 	float fine_shape = mix(shape_near, shape_far, distant);
 	float high = smoothstep(150.0, 420.0, world_pos.y) * distant;
 	float bare = smoothstep(0.15, 0.25, steep + (fine_shape - 0.625) * 0.45 + 0.045 * distant + 0.05 * high) * (1.0 - COLOR.g);

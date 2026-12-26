@@ -262,7 +262,7 @@ func _physics_process(_dt: float) -> void:
 
 ## The dashboard is only drawn while someone is looking at it.
 func set_inside(inside: bool) -> void:
-	_screen.render_target_update_mode = SubViewport.UPDATE_ALWAYS if inside else SubViewport.UPDATE_DISABLED
+	_screen.render_target_update_mode = SubViewport.UPDATE_ONCE if inside else SubViewport.UPDATE_DISABLED
 	dash.set_process(inside)
 	# The driver does not see their own helmet.
 	_parts.DriverHead.visible = not inside

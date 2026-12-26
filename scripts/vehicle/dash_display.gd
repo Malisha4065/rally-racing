@@ -5,6 +5,7 @@ extends Control
 
 const SIZE := Vector2i(640, 624)
 const DASH_HEIGHT := 340.0
+const REFRESH := 1.0 / 30.0  ## Seconds between pictures.
 const AMBER := Color(1.0, 0.62, 0.1)
 const COOL := Color(0.45, 0.85, 0.95)
 const DIM := Color(0.56, 0.62, 0.66)
@@ -17,6 +18,7 @@ var _oil := 88.0
 var _shown_speed := 0.0
 var _trip := 0.0  ## Metres driven.
 var _top := 0.0
+var _wait := 0.0
 
 
 func _init() -> void:
@@ -32,7 +34,12 @@ func _process(dt: float) -> void:
 			1.0 - exp(-dt * 12.0))
 	_trip += absf(car.forward_speed()) * dt
 	_top = maxf(_top, car.forward_speed() * 3.6)
-	queue_redraw()
+	_wait -= dt
+	if _wait <= 0.0:
+		# Real ones are no quicker either.
+		_wait = maxf(_wait + REFRESH, 0.0)
+		queue_redraw()
+		(get_viewport() as SubViewport).render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
 func _draw() -> void:

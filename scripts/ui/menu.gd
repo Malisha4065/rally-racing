@@ -281,6 +281,8 @@ func _graphics_page() -> void:
 	_choice("Frame rate limit", FRAME_LIMIT_NAMES, maxi(FRAME_LIMITS.find(Engine.max_fps), 0), func(i: int) -> void:
 		Settings.write("graphics", "max_fps", FRAME_LIMITS[i])
 		game.apply_frame_limit())
+	_choice("Steady frame rate", ["Off", "On"], int(game.steady.on), func(i: int) -> void:
+		game.steady.set_on(i == 1))
 	_choice("Fullscreen", ["Off", "On"], int(Settings.read("game", "fullscreen", false)), func(i: int) -> void:
 		Settings.write("game", "fullscreen", i == 1)
 		game.apply_window())

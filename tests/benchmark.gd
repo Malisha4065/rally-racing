@@ -1,6 +1,6 @@
 extends Node
 ## Times the graphics card with parts of the picture switched off, one by one.
-## Run: godot --path . res://tests/benchmark.tscn -- [start m] [preset 0-3 for a breakdown]
+## Run: godot --path . res://tests/benchmark.tscn -- [start m] [preset 0-3 for a breakdown] [stage id] [view 0-3]
 
 var _game: Node
 
@@ -10,6 +10,8 @@ func _ready() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	_game = load("res://scenes/main.tscn").instantiate()
 	_game.autostart = true
+	if args.size() > 2:
+		_game.stage_def = StageDef.find(args[2])
 	add_child(_game)
 	Engine.max_fps = 0
 	await _game.loaded
@@ -18,6 +20,8 @@ func _ready() -> void:
 	var from := float(args[0]) if args else 1500.0
 	await _game.stage.load_around(from)
 	_game.car.place(_game.stage.pose_at(from))
+	if args.size() > 3:
+		_game.camera.set_view(int(args[3]))
 	_game.camera.snap()
 	for i in 90:
 		_game.stage.stream(_game.car.global_position)
@@ -55,6 +59,14 @@ func _ready() -> void:
 		part.visible = false
 		await _time("no " + ("terrain" if part is Terrain else "road"))
 		part.visible = true
+	for part: Node in _game.stage.get_children():
+		if part is PassBuildings or part is SnowWeather or part is StageMarkers:
+			part.visible = false
+			await _time("no " + part.get_script().get_global_name())
+			part.visible = true
+	_game.car.visible = false
+	await _time("no car")
+	_game.car.visible = true
 	sun.shadow_enabled = false
 	await _time("no shadows")
 	sun.shadow_enabled = true

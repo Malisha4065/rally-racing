@@ -8,7 +8,8 @@ const LEAF := 128.0  ## Smallest tile, giving 2 m quads.
 const ROOT := 2048.0
 const MAX_JOBS := 4
 const LOADING_JOBS := 16
-const UPLOADS_PER_FRAME := 2
+const UPLOADS_PER_FRAME := 1
+const LOOK_EVERY := 3  ## Frames between looks at which tiles are wanted.
 ## Terrain is pushed down under the road mesh, which covers it.
 const SUNK_WITHIN := 7.5
 const SUNK_BY := 0.7
@@ -34,6 +35,8 @@ var _tiles := {}
 var _wanted := {}
 var _indices := PackedInt32Array()
 var _running := 0
+var _turn := 0
+var _bodies_due: Array[Tile] = []
 
 
 func _init(stage_path: StagePath, ground: Material) -> void:
@@ -54,7 +57,17 @@ func _exit_tree() -> void:
 
 ## Updates the wanted tiles for a viewer position. Call every frame.
 func stream(viewer: Vector3) -> void:
-	_collect_finished()
+	# Making the ground solid takes as long as making it visible, so each gets
+	# a frame of its own.
+	if _bodies_due.is_empty() or hurry:
+		_collect_finished()
+	while not _bodies_due.is_empty():
+		_make_solid(_bodies_due.pop_front())
+		if not hurry:
+			break
+	_turn = (_turn + 1) % LOOK_EVERY
+	if _turn != 0 and not hurry:
+		return
 	_wanted.clear()
 	var at := Vector2(viewer.x, viewer.z)
 	var first := Vector2i(((at - Vector2.ONE * view_distance) / ROOT).floor())
@@ -216,8 +229,13 @@ func _build(tile: Tile) -> void:
 	if tile.size > (1024.0 if path.mountain else 512.0):  # A low sun casts far.
 		tile.mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(tile.mesh)
-	if tile.heights.is_empty():
-		return
+	if not tile.heights.is_empty():
+		_bodies_due.append(tile)
+
+
+func _make_solid(tile: Tile) -> void:
+	if _tiles.get(tile.key) != tile:
+		return  # Already gone again.
 	var shape := HeightMapShape3D.new()
 	shape.map_width = GRID + 1
 	shape.map_depth = GRID + 1

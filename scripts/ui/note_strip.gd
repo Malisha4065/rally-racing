@@ -12,6 +12,7 @@ const COLORS := [Color("ff3b30"), Color("ff3b30"), Color("ff6a2b"), Color("ff9f1
 const PLAIN := Color("dfe8ec")
 
 var codriver: Codriver
+var _turn := 0
 var _font: Font = ThemeDB.fallback_font
 
 
@@ -28,7 +29,8 @@ func _init(source: Codriver) -> void:
 
 func _process(_dt: float) -> void:
 	visible = codriver.shows_icons()
-	if visible:
+	_turn = (_turn + 1) % 3
+	if visible and _turn == 0:
 		queue_redraw()
 
 

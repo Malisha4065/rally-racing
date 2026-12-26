@@ -12,8 +12,8 @@ const THIN_FROM := 550.0  ## Beyond this only part of the trees are drawn.
 const AHEAD_OF_VIEW := 60.0  ## Trees load this much before they can be seen.
 ## 3D trees are built this much before they show. Little for the detailed ones,
 ## as the graphics chip has to work on them even while they are hidden.
-const NEAR_AHEAD := 3.0
-const MID_AHEAD := 6.0
+const NEAR_AHEAD := 6.0
+const MID_AHEAD := 9.0
 const SOLID_WITHIN := 80.0
 ## Blocks only send the trees that can be seen, and pick again as the viewer
 ## moves. Trees this close to being seen are sent as well.
@@ -98,7 +98,8 @@ var _shade := {}  ## Block position -> Block that only casts shadows, from plain
 var _leafy_shade := {}  ## The same from real branches, for blocks nearby.
 var _bodies := {}  ## Block -> physics body.
 var _shapes := {}
-var _running := 0
+var _jobs: Array[RefCounted] = []  ## Tiles and plants that are still being planned.
+var _turn := 0
 var _groves := FastNoiseLite.new()
 var _species := FastNoiseLite.new()
 
@@ -126,14 +127,21 @@ func stream(viewer: Vector3) -> void:
 	kit.set_viewer(viewer)
 	var at := Vector2(viewer.x, viewer.z)
 	_finish_jobs()
-	_stream_plants(at)
-	_stream_tiles(at)
-	_stream_blocks(_near, at, kit.near_to, NEAR_AHEAD, "_near")
-	_stream_blocks(_mid, at, kit.mid_to, MID_AHEAD, "_mid")
-	_stream_shade(at)
-	_pick(_near, at, 0.0, kit.near_to)
-	_pick(_mid, at, kit.mid_from, kit.mid_to)
-	_stream_solids(at)
+	# One kind of upkeep per frame. Together they took 3 ms of every frame, and
+	# now and then 10. A fast car moves about 3 m in a full round.
+	_turn = (_turn + 1) % 4
+	if _turn == 0 or hurry:
+		_stream_plants(at)
+	if _turn == 1 or hurry:
+		_stream_tiles(at)
+	if _turn == 2 or hurry:
+		_stream_blocks(_near, at, kit.near_to, NEAR_AHEAD, "_near")
+		_stream_blocks(_mid, at, kit.mid_to, MID_AHEAD, "_mid")
+		_stream_shade(at)
+	if _turn == 3 or hurry:
+		_pick(_near, at, 0.0, kit.near_to)
+		_pick(_mid, at, kit.mid_from, kit.mid_to)
+		_stream_solids(at)
 
 
 func set_ranges(near: float, mid: float, plants: float, trees: float, roadside := 0.0, shade := INF) -> void:
@@ -187,18 +195,18 @@ func _stream_tiles(at: Vector2) -> void:
 		var shown := ceili(tile.count * shown_share(gap))
 		if tile.distant and tile.distant.multimesh.visible_instance_count != shown:
 			tile.distant.multimesh.visible_instance_count = shown
-	if _running >= (LOADING_JOBS if hurry else MAX_JOBS):
+	if _jobs.size() >= (LOADING_JOBS if hurry else MAX_JOBS):
 		return
 	var missing := _cells(at, view_distance + AHEAD_OF_VIEW, TILE).filter(func(k: Vector2i) -> bool: return not _tiles.has(k))
 	missing.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
 		return _gap(at, Vector2(a) * TILE, TILE) < _gap(at, Vector2(b) * TILE, TILE))
 	for key: Vector2i in missing:
-		if _running >= (LOADING_JOBS if hurry else MAX_JOBS):
+		if _jobs.size() >= (LOADING_JOBS if hurry else MAX_JOBS):
 			return
 		var tile := Tile.new()
 		tile.origin = Vector2(key) * TILE
 		_tiles[key] = tile
-		_running += 1
+		_jobs.append(tile)
 		tile.task = WorkerThreadPool.add_task(_plan_tile.bind(tile, key))
 
 
@@ -310,24 +318,24 @@ static func _append(buffer: PackedFloat32Array, at: Transform3D, kind: int, tint
 
 func _finish_jobs() -> void:
 	var built := 0
-	for jobs: Dictionary in [_plants, _tiles]:
-		for job: RefCounted in jobs.values():
-			if built >= BUILDS_PER_FRAME and not hurry:
-				return
-			if job.task < 0 or not WorkerThreadPool.is_task_completed(job.task):
-				continue
-			WorkerThreadPool.wait_for_task_completion(job.task)
-			job.task = -1
-			_running -= 1
-			built += 1
-			job.node = Node3D.new()
-			add_child(job.node)
-			if job is Tile:
-				_build_tile(job)
-			else:
-				for mesh: String in job.buffers:
-					job.drawn[mesh] = _draw(job.node, kit.meshes[mesh], job.buffers[mesh], false).multimesh
-				job.buffers = {}
+	for i in range(_jobs.size() - 1, -1, -1):
+		var job := _jobs[i]
+		if built >= BUILDS_PER_FRAME and not hurry:
+			return
+		if not WorkerThreadPool.is_task_completed(job.task):
+			continue
+		WorkerThreadPool.wait_for_task_completion(job.task)
+		_jobs.remove_at(i)
+		job.task = -1
+		built += 1
+		job.node = Node3D.new()
+		add_child(job.node)
+		if job is Tile:
+			_build_tile(job)
+		else:
+			for mesh: String in job.buffers:
+				job.drawn[mesh] = _draw(job.node, kit.meshes[mesh], job.buffers[mesh], false).multimesh
+			job.buffers = {}
 
 
 func _build_tile(tile: Tile) -> void:
@@ -480,14 +488,14 @@ func _stream_plants(at: Vector2) -> void:
 			if plants.drawn[mesh].visible_instance_count != shown:
 				plants.drawn[mesh].visible_instance_count = shown
 	for key in _plant_cells(at, 12.0):
-		if _running >= (LOADING_JOBS if hurry else MAX_JOBS):
+		if _jobs.size() >= (LOADING_JOBS if hurry else MAX_JOBS):
 			return
 		if _plants.has(key):
 			continue
 		var plants := Plants.new()
 		plants.origin = Vector2(key) * BLOCK
 		_plants[key] = plants
-		_running += 1
+		_jobs.append(plants)
 		plants.task = WorkerThreadPool.add_task(_plan_plants.bind(plants, key))
 
 

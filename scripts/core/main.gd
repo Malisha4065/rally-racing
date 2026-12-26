@@ -23,6 +23,7 @@ var menu: Menu
 var is_loaded := false
 var quality := Quality.saved()
 var _sky: DaySky
+var steady := SteadyRate.new()
 var _sharpen := Sharpen.new()
 var _hud: Hud
 var _menu_camera := Camera3D.new()
@@ -52,6 +53,8 @@ func _ready() -> void:
 	menu.main_menu_pressed.connect(show_main_menu)
 	menu.quit_pressed.connect(get_tree().quit)
 	add_child(_sharpen)
+	add_child(steady)
+	steady.changed.connect(_fit_window)
 	get_window().size_changed.connect(_fit_window)
 	_menu_camera.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_menu_camera.fov = 42.0
@@ -162,6 +165,7 @@ func apply_window() -> void:
 
 
 func _go_to_start() -> void:
+	steady.new_run()
 	car.freeze = true
 	await stage.load_around(stage.path.start_distance())
 	car.place(stage.start_pose())
@@ -260,6 +264,7 @@ func _process(dt: float) -> void:
 	if _menu_camera.current:
 		_move_menu_camera(dt)
 	camera.can_look = not menu.visible and not autostart
+	steady.watching = run.phase == StageRun.Phase.RUNNING and not menu.visible
 	if weather:
 		sound.open_wind_strength = 0.25 + 1.5 * weather.wind * (1.0 - 0.6 * weather.in_gallery)
 		SoundBuses.set_echo(weather.in_gallery)
@@ -290,6 +295,7 @@ func _set_country() -> void:
 
 func set_quality(level: Quality.Level) -> void:
 	quality = level
+	steady.start_over()
 	Quality.apply(level, get_viewport(), _sky, stage.terrain, stage.forest)
 	stage.ground.set_shadow_reach(_sky.sun.directional_shadow_max_distance if _sky.sun.shadow_enabled else 1.0)
 	_set_weather_detail()
@@ -302,7 +308,9 @@ func _set_weather_detail() -> void:
 
 
 func _fit_window() -> void:
-	Quality.fit_window(quality, get_viewport())
+	var view := get_viewport()
+	Quality.fit_window(quality, view)
+	view.scaling_3d_scale *= steady.share(view.scaling_3d_scale * get_window().size.y)
 	_sharpen.strength = Quality.PRESETS[quality].get("sharpen", 0.0)
 	_sharpen.fit(get_viewport().scaling_3d_scale)
 
