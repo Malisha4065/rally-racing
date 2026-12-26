@@ -14,6 +14,7 @@ var car_spec: CarSpec  ## The same for the car.
 var stage: Stage
 var weather: SnowWeather  ## Only on the mountain pass.
 var spray: WheelSpray
+var marks: TyreMarks
 var car: Car
 var camera: CarCamera
 var codriver: Codriver
@@ -102,6 +103,7 @@ func _change(def: StageDef, spec: CarSpec) -> void:
 func _build() -> void:
 	weather = null  # These went with the last stage.
 	spray = null
+	marks = null
 	_sky = DaySky.new(stage_def.biome)
 	add_child(_sky)
 	stage = Stage.new(stage_def)
@@ -131,6 +133,8 @@ func _build() -> void:
 		_set_weather_detail()
 	spray = WheelSpray.new(car, stage.def.biome, stage.ground, _sky.sun)
 	stage.add_child(spray)
+	marks = TyreMarks.new(car, stage.ground.get_shader_parameter("noise_tex"), _sky.sun)
+	stage.add_child(marks)
 	_set_spray_detail()
 	codriver = Codriver.new(stage.path)
 	codriver.load_settings()
@@ -171,6 +175,7 @@ func apply_window() -> void:
 
 func _go_to_start() -> void:
 	steady.new_run()
+	marks.clear()
 	car.freeze = true
 	await stage.load_around(stage.path.start_distance())
 	car.place(stage.start_pose())

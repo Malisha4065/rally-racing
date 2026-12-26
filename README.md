@@ -58,6 +58,9 @@ has no words for ice or the gallery yet, so the voice says "caution" and the
 card on screen shows which it is. How much snow falls depends on the graphics
 quality.
 
+Wheels throw up dust, stones, snow or water, and leave tracks: ruts in sand and
+snow, skid marks on tarmac, scratches from the studs on ice.
+
 ## Cars
 
 Pick one under **Change car** in the main menu. Best times are kept for each car.
