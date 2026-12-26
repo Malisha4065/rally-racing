@@ -18,13 +18,15 @@ func _init(stage_def: StageDef) -> void:
 	def = stage_def
 	path = StagePath.new(def)
 	ground = GroundMaterial.new(def)
-	if def.biome == StageDef.Biome.DESERT:
-		ground.set_shade(SunShade.new(path, DaySky.to_desert_sun()))
+	if DaySky.SUNS.has(def.biome):
+		ground.set_shade(SunShade.new(path, DaySky.to_sun(def.biome)))
 	terrain = Terrain.new(path, ground)
 	road = Road.new(path, ground)
 	add_child(terrain)
 	add_child(road)
-	forest = DesertScenery.new(path) if def.biome == StageDef.Biome.DESERT else Forest.new(path)
+	match def.biome:
+		StageDef.Biome.DESERT: forest = DesertScenery.new(path)
+		_: forest = Forest.new(path)
 	add_child(forest)
 	add_child(StageMarkers.new(path))
 	progress = path.start_distance()

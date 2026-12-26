@@ -270,6 +270,9 @@ func _set_country() -> void:
 		car.model.mirror.set_shader_parameter("open_country", 1.0)
 		car.model.mirror.set_shader_parameter("trees_color", Color(0.72, 0.49, 0.33))
 		car.model.mirror.set_shader_parameter("road_color", Color(0.76, 0.57, 0.40))
+	elif stage.def.biome == StageDef.Biome.WINTER:
+		car.model.mirror.set_shader_parameter("trees_color", Color(0.42, 0.50, 0.58))
+		car.model.mirror.set_shader_parameter("road_color", Color(0.78, 0.83, 0.90))
 
 
 func set_quality(level: Quality.Level) -> void:

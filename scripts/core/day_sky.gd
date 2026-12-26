@@ -1,13 +1,17 @@
 class_name DaySky
 extends Node3D
 ## Sky with a matching sun, shadows, haze and tone mapping. A photograph over
-## the forest, a drawn one over the desert.
+## the forest, a drawn one over the desert and the mountain pass.
 
 ## Where the sun is in partly_cloudy.hdr, from blender/find_sun.py.
 const SUN_ACROSS := 0.5996
 const SUN_HEIGHT := 37.8
 
-const DESERT_SUN := Vector3(-31.0, 118.0, 0.0)  ## Direction of its light, in degrees.
+## Direction of the light under a drawn sky, in degrees.
+const SUNS := {
+	StageDef.Biome.DESERT: Vector3(-31.0, 118.0, 0.0),
+	StageDef.Biome.WINTER: Vector3(-17.0, 104.0, 0.0),
+}
 
 var sun := DirectionalLight3D.new()
 var environment := Environment.new()
@@ -56,23 +60,58 @@ func _init(biome := StageDef.Biome.FOREST, turn := 62.0) -> void:
 	environment.fog_height_density = 0.012
 	if biome == StageDef.Biome.DESERT:
 		_make_desert(sky)
+	elif biome == StageDef.Biome.WINTER:
+		_make_winter(sky)
 	var world := WorldEnvironment.new()
 	world.environment = environment
 	add_child(world)
 
 
-## Points from the ground to the desert sun.
-static func to_desert_sun() -> Vector3:
-	return Basis.from_euler(DESERT_SUN * PI / 180.0).z
+## Points from the ground to the sun of a drawn sky.
+static func to_sun(biome: StageDef.Biome) -> Vector3:
+	return Basis.from_euler(SUNS[biome] * PI / 180.0).z
 
 
 ## A lower and warmer sun in a clear sky, with dust in the air.
 func _make_desert(sky: Sky) -> void:
-	sun.rotation_degrees = DESERT_SUN
+	_draw_sky(sky, {})
+	sun.rotation_degrees = SUNS[StageDef.Biome.DESERT]
 	sun.light_color = Color(1.0, 0.89, 0.72)
 	sun.light_energy = 3.3
+	environment.ambient_light_energy = 0.75
+	environment.fog_light_color = Color(0.80, 0.71, 0.63)
+	environment.fog_sun_scatter = 0.18
+	environment.fog_density = 0.00055
+	environment.fog_aerial_perspective = 0.3
+	environment.fog_height_density = 0.0
+
+
+## A low sun that warms the snow, and a deep blue sky that fills the shadows.
+func _make_winter(sky: Sky) -> void:
+	_draw_sky(sky, {
+		"zenith": Color(0.12, 0.29, 0.62), "middle": Color(0.38, 0.58, 0.83),
+		"horizon": Color(0.80, 0.84, 0.90), "ground": Color(0.70, 0.76, 0.85),
+		"glow": Vector3(1.0, 0.86, 0.68), "cloud": Vector3(1.0, 0.96, 0.92),
+		"cloudiness": 0.05, "brightness": 1.1,
+	})
+	sun.rotation_degrees = SUNS[StageDef.Biome.WINTER]
+	sun.light_color = Color(1.0, 0.84, 0.66)
+	sun.light_energy = 3.0
+	environment.ambient_light_energy = 0.62
+	environment.fog_light_color = Color(0.66, 0.76, 0.90)
+	environment.fog_sun_scatter = 0.22
+	environment.fog_density = 0.00042
+	environment.fog_aerial_perspective = 0.3
+	environment.fog_height_density = 0.0
+	environment.adjustment_contrast = 1.18
+	environment.adjustment_saturation = 1.10
+
+
+func _draw_sky(sky: Sky, colours: Dictionary) -> void:
 	var look := ShaderMaterial.new()
-	look.shader = load("res://shaders/desert_sky.gdshader")
+	look.shader = load("res://shaders/drawn_sky.gdshader")
+	for part: String in colours:
+		look.set_shader_parameter(part, colours[part])
 	var noise := FastNoiseLite.new()
 	noise.seed = 5
 	noise.frequency = 0.012
@@ -82,12 +121,6 @@ func _make_desert(sky: Sky) -> void:
 	look.set_shader_parameter("noise_tex", ImageTexture.create_from_image(image))
 	sky.sky_material = look
 	environment.sky_rotation = Vector3.ZERO
-	environment.ambient_light_energy = 0.75
-	environment.fog_light_color = Color(0.80, 0.71, 0.63)
-	environment.fog_sun_scatter = 0.18
-	environment.fog_density = 0.00055
-	environment.fog_aerial_perspective = 0.3
-	environment.fog_height_density = 0.0
 
 
 func set_shadows(splits: int, reach: float) -> void:

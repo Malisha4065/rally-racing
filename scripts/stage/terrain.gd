@@ -213,7 +213,7 @@ func _build(tile: Tile) -> void:
 	tile.mesh.material_override = material
 	tile.mesh.position = Vector3(tile.origin.x, 0.0, tile.origin.y)
 	tile.mesh.visible = false
-	if tile.size > 512.0:
+	if tile.size > (1024.0 if path.mountain else 512.0):  # A low sun casts far.
 		tile.mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(tile.mesh)
 	if tile.heights.is_empty():

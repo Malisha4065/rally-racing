@@ -17,18 +17,16 @@ const LAYERS := {
 		"packed": "gravel_packed",
 	},
 	StageDef.Biome.WINTER: {
-		"moss": "moss",
-		"litter": "needle_litter",
+		"snow": "snow",
 		"rock": "rock",
-		"loose": "gravel_loose",
-		"packed": "gravel_packed",
+		"packed": "packed_snow",
+		"tarmac": "tarmac",
 	},
 }
-## Until it has snow, the mountain pass looks like the forest.
 const SHADERS := {
 	StageDef.Biome.FOREST: "ground",
 	StageDef.Biome.DESERT: "desert_ground",
-	StageDef.Biome.WINTER: "ground",
+	StageDef.Biome.WINTER: "winter_ground",
 }
 
 

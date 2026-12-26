@@ -127,6 +127,8 @@ func _compute(piece: Piece, index: int) -> void:
 	var vertices := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
+	var places := PackedVector2Array()  # Metres across and along the road.
+	var rights := PackedVector2Array()  # Which way right is.
 	for r in range(1, rows + 1):
 		var here := clampf(start + (r - 1) * STEP, 0.0, path.road_length())
 		var sand := path.sand_on_road(here)
@@ -134,6 +136,7 @@ func _compute(piece: Piece, index: int) -> void:
 		if is_winter:  # The same two numbers tell the snowy ground of tarmac and ice.
 			sand = path.value_at(path.thaw, here)
 			frozen = path.value_at(path.ice, here)
+		var heading := path.value_at(path.headings, here)
 		for c in columns:
 			var i := r * columns + c
 			vertices.append(wide[i])
@@ -142,6 +145,9 @@ func _compute(piece: Piece, index: int) -> void:
 			var normal := across.cross(along).normalized()
 			normals.append(normal if normal.y > 0.05 else Vector3.UP)
 			colors.append(Color(minf(absf(_offsets[c]) / 32.0, 1.0), 1.0, sand, frozen))
+			if is_winter:
+				places.append(Vector2(_offsets[c], here))
+				rights.append(Vector2(cos(heading), sin(heading)))
 	var indices := PackedInt32Array()
 	for r in rows - 1:
 		for c in columns - 1:
@@ -154,6 +160,9 @@ func _compute(piece: Piece, index: int) -> void:
 	piece.arrays[Mesh.ARRAY_VERTEX] = vertices
 	piece.arrays[Mesh.ARRAY_NORMAL] = normals
 	piece.arrays[Mesh.ARRAY_COLOR] = colors
+	if is_winter:
+		piece.arrays[Mesh.ARRAY_TEX_UV] = places
+		piece.arrays[Mesh.ARRAY_TEX_UV2] = rights
 	piece.arrays[Mesh.ARRAY_INDEX] = indices
 
 

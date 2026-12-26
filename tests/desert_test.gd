@@ -57,7 +57,7 @@ func _ready() -> void:
 	_check("same stage, same scenery", _plan(scenery, some).pictures == tiles[some].pictures)
 
 	var started := Time.get_ticks_msec()
-	var sun := DaySky.to_desert_sun()
+	var sun := DaySky.to_sun(StageDef.Biome.DESERT)
 	var shade := SunShade.new(path, sun)
 	print("cliff shade took %d ms" % (Time.get_ticks_msec() - started))
 	# Compare with walking towards the sun step by step.
