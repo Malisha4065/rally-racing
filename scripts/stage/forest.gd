@@ -139,9 +139,11 @@ func stream(viewer: Vector3) -> void:
 		_stream_blocks(_mid, at, kit.mid_to, MID_AHEAD, "_mid")
 		_stream_shade(at)
 	if _turn == 3 or hurry:
+		_stream_solids(at)
+	# Twice a round: once is too late for some trees at 200 km/h.
+	if _turn % 2 == 1 or hurry:
 		_pick(_near, at, 0.0, kit.near_to)
 		_pick(_mid, at, kit.mid_from, kit.mid_to)
-		_stream_solids(at)
 
 
 func set_ranges(near: float, mid: float, plants: float, trees: float, roadside := 0.0, shade := INF) -> void:
