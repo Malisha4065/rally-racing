@@ -9,6 +9,9 @@ All cars, brands and sponsors are fictional.
 
 Open the folder in Godot 4.8, or run `godot --path .`
 
+After downloading or updating, run `godot --headless --path . --import` once
+first. Without it, Godot does not know the new scripts and reports parse errors.
+
 ## Controls
 
 | Action | Keyboard | Gamepad |
