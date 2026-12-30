@@ -14,6 +14,7 @@ var car_spec: CarSpec  ## The same for the car.
 var stage: Stage
 var weather: SnowWeather  ## Only on the mountain pass.
 var spray: WheelSpray
+var _blurs_road := false
 var marks: TyreMarks
 var car: Car
 var camera: CarCamera
@@ -273,6 +274,7 @@ func _process(dt: float) -> void:
 	car.model.dash.stage_distance = stage.stage_distance()
 	if _menu_camera.current:
 		_move_menu_camera(dt)
+	stage.ground.set_smear(car.linear_velocity if _blurs_road and camera.current and camera.view == CarCamera.View.CHASE else Vector3.ZERO)
 	camera.can_look = not menu.visible and not autostart
 	steady.watching = run.phase == StageRun.Phase.RUNNING and not menu.visible
 	if weather:
@@ -313,6 +315,7 @@ func set_quality(level: Quality.Level) -> void:
 	stage.ground.set_shadow_reach(_sky.sun.directional_shadow_max_distance if _sky.sun.shadow_enabled else 1.0)
 	_set_weather_detail()
 	_set_spray_detail()
+	_blurs_road = Quality.part_of(level, "blur") == 1
 	_fit_window()
 
 

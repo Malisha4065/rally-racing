@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "road_smear.gdshaderinc"
 // Snowy terrain and road of the mountain pass.
 // COLOR.r = distance to the road centre / 32 m, COLOR.g = 1 on the road mesh,
 // where COLOR.b = how far it has thawed to tarmac, COLOR.a = how icy it is, and
@@ -41,6 +42,7 @@ void fragment() {
 	vec2 p = world_pos.xz;
 	float eye = length(VERTEX);
 	bool is_close = eye < 90.0;
+	float blur = smear_at(eye);
 	float broad = texture(noise_tex, p / 260.0).r;
 	float mid = texture(noise_tex, p / 37.0).r;
 	float small = texture(noise_tex, p / 7.3).r;
@@ -48,7 +50,7 @@ void fragment() {
 	vec3 up = normalize(world_normal);
 
 	// Snow, seen at two sizes so that it never shows a pattern.
-	vec4 color = texture(snow_albedo, p / 4.7);
+	vec4 color = smeared(snow_albedo, p / 4.7, smear / 4.7, blur);
 	vec3 drifts = texture(snow_albedo, (p.yx * vec2(1.0, -1.0) + p * 0.4) / 23.0).rgb;
 	color.rgb *= mix(vec3(0.93), vec3(1.05), drifts.g) * mix(0.93, 1.03, mid);
 	vec4 surface = vec4(0.5, 0.5, 0.75, 1.0);
@@ -121,8 +123,9 @@ void fragment() {
 		float lane = 1.0 - smoothstep(-0.25, 0.35, out_ + ragged * 0.55);
 		if (lane > 0.001) {
 			vec2 along = vec2(UV.x / 3.3 + 0.5, UV.y / 3.9);
+			vec2 along_smear = vec2(dot(smear, road_right), dot(smear, vec2(road_right.y, -road_right.x)));
 			vec2 further = vec2(UV.x / 5.9 + 0.27, UV.y / 14.3 + 0.4);
-			vec4 packed = texture(packed_albedo, along);
+			vec4 packed = smeared(packed_albedo, along, along_smear / vec2(3.3, 3.9), blur);
 			vec4 far_packed = texture(packed_albedo, further);
 			packed.rgb *= mix(vec3(0.70), vec3(1.0), far_packed.g);
 			vec4 packed_bump = is_close ? texture(packed_surface, along) : vec4(0.5, 0.5, 0.62, 1.0);
@@ -143,7 +146,7 @@ void fragment() {
 				float slush = smoothstep(0.55, 0.80, small * 0.55 + far_packed.r * 0.5 + (1.0 - track) * 0.20
 						+ smoothstep(half_width - 1.1, half_width - 0.3, side) * 0.45 - 0.30);
 				float melted = smoothstep(0.15, 0.60, thaw + (mid - 0.5) * 0.7 + (small - 0.5) * 0.5) * (1.0 - slush);
-				vec4 tar = texture(tarmac_albedo, along * 1.3);
+				vec4 tar = smeared(tarmac_albedo, along * 1.3, along_smear * 1.3 / vec2(3.3, 3.9), blur);
 				vec4 tar_bump = is_close ? texture(tarmac_surface, along * 1.3) : vec4(0.5, 0.5, 0.8, 1.0);
 				float puddle = smoothstep(0.46, 0.62, texture(noise_tex, vec2(UV.x / 9.0, UV.y / 23.0)).r + track * 0.05);
 				tar.rgb *= mix(0.62, 0.34, puddle);
@@ -193,7 +196,7 @@ void fragment() {
 		float lit = texture(far_shade, (p - shade_area.xy) * shade_area.zw).r;
 		color.rgb *= mix(vec3(1.0), vec3(0.40, 0.47, 0.60), beyond * (1.0 - lit));
 	}
-	bump *= 1.0 - smoothstep(50.0, 90.0, eye);
+	bump *= (1.0 - smoothstep(50.0, 90.0, eye)) * (1.0 - blur * 0.75);
 	vec3 bent = normalize(up + vec3(bump.x - slope.x, 0.0, -bump.y - slope.y));
 	// Crystals that catch the light one by one as the eye moves.
 	if (powder > 0.05 && eye < 26.0) {

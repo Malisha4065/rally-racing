@@ -63,7 +63,8 @@ snow, skid marks on tarmac, scratches from the studs on ice.
 
 ## Cars
 
-Pick one under **Change car** in the main menu. Best times are kept for each car.
+Pick one under **Change car** in the main menu. Best times are kept for each car, and
+start afresh when an update changes the roads.
 
 | Car | Type | What it is like |
 |---|---|---|
@@ -128,6 +129,8 @@ changed one by one, and choosing a preset or pressing V puts them back:
 - **Contact shading:** soft shade in corners and under things. Costs a lot.
 - **Dust and spray:** what the wheels throw up: dust and stones, powder snow, or
   water on wet tarmac. Less of it, or Off, helps most in long slides.
+- **Road blur:** smears the road close to the car at speed, only when the camera
+  is behind the car. On in High and Ultra.
 
 How far trees and grass can be seen always follows the preset.
 

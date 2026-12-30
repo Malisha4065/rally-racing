@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "road_smear.gdshaderinc"
 // Desert terrain and road. Same vertex colours and textures as ground.gdshader.
 // COLOR.r = distance to the road centre / 32 m, COLOR.g = 1 on the road mesh,
 // COLOR.b = how much sand covers the road.
@@ -38,6 +39,7 @@ void fragment() {
 	float mid = texture(noise_tex, p / 37.0).r;
 	float small = texture(noise_tex, p / 7.3).r;
 	float side = COLOR.r * 32.0;
+	float blur = smear_at(eye);
 	vec3 up = normalize(world_normal);
 	float edge = half_width + 0.1 + (mid - 0.5) * 1.3 + (small - 0.5) * 1.1;
 	float on_road = 1.0 - smoothstep(-0.5, 0.5, side - edge);
@@ -52,9 +54,9 @@ void fragment() {
 		float cliff = smoothstep(0.13, 0.26, steep + (small - 0.5) * 0.10);
 		if (cliff < 0.999) {
 			// Stony crust, with sand drifted over it.
-			vec4 stones = texture(loose_albedo, p / 3.6);
+			vec4 stones = smeared(loose_albedo, p / 3.6, smear / 3.6, blur);
 			stones.rgb *= vec3(2.25, 1.62, 1.18);
-			vec4 sand = texture(sand_albedo, p / 3.1);
+			vec4 sand = smeared(sand_albedo, p / 3.1, smear / 3.1, blur);
 			sand.rgb *= vec3(0.98, 0.90, 0.80);
 			float sandy = clamp((broad - 0.5) * 2.6 + (mid - 0.5) * 1.5 + 0.55, 0.0, 1.0);
 			float k = height_mix(stones.a, sand.a, sandy);
@@ -96,8 +98,8 @@ void fragment() {
 		}
 	}
 	if (on_road > 0.001) {
-		vec4 loose = texture(loose_albedo, p / 2.9);
-		vec4 packed = texture(packed_albedo, p / 2.5);
+		vec4 loose = smeared(loose_albedo, p / 2.9, smear / 2.9, blur);
+		vec4 packed = smeared(packed_albedo, p / 2.5, smear / 2.5, blur);
 		packed.rgb *= vec3(1.22, 1.06, 0.92);
 		loose.rgb *= vec3(2.15, 1.66, 1.30);
 		// Wheels sweep two tracks clean and throw stones to the middle and edges.
@@ -113,7 +115,7 @@ void fragment() {
 		float drift = smoothstep(0.15, 0.85, COLOR.b + (mid - 0.5) * 0.5) * (1.0 - track * 0.18);
 		if (drift > 0.001) {
 			// Driven sand: no ripples in the wheel tracks, and a little darker.
-			vec4 driven = texture(sand_albedo, p / 3.1);
+			vec4 driven = smeared(sand_albedo, p / 3.1, smear / 3.1, blur);
 			driven.rgb *= mix(vec3(0.92, 0.83, 0.73), vec3(0.74, 0.62, 0.52), track);
 			road = mix(road, driven, drift);
 			vec4 flat_sand = vec4(0.5, 0.5, 0.92, 1.0);
@@ -135,7 +137,7 @@ void fragment() {
 	AO = surface.a;
 	AO_LIGHT_AFFECT = 0.15;
 	SPECULAR = 0.25;
-	vec2 bump = (surface.rg * 2.0 - 1.0) * (1.0 - smoothstep(50.0, 90.0, eye));
+	vec2 bump = (surface.rg * 2.0 - 1.0) * (1.0 - smoothstep(50.0, 90.0, eye)) * (1.0 - blur * 0.75);
 	vec3 bent = normalize(up + vec3(bump.x, 0.0, -bump.y) * 1.1);
 	NORMAL = normalize((VIEW_MATRIX * vec4(bent, 0.0)).xyz);
 }

@@ -25,26 +25,27 @@ const SHADOWS: Array[Dictionary] = [
 ]
 
 ## Settings a player can change apart from the preset.
-const PARTS := ["lines", "shadows", "smoothing", "contact", "spray"]
+const PARTS := ["lines", "shadows", "smoothing", "contact", "spray", "blur"]
 
 ## Low and Medium suit a laptop with built-in graphics, High a laptop with a
 ## small graphics card of its own. Ultra needs a strong one.
 ## lines, shadows, smoothing and spray are places in the lists above. contact: soft
-## shading in corners (SSAO), a fifth of the frame on an MX330.
+## shading in corners (SSAO), a fifth of the frame on an MX330. blur: of the road
+## close to the chase view.
 ## near / mid / plants: metres where full trees, simple trees and undergrowth
 ## end. roadside: the same for undergrowth beside the road. trees: metres where
 ## distant trees end. flakes and veils: falling and blowing snow. sharpen: 0 to 1, about 1.6 ms on built-in graphics.
 const PRESETS: Array[Dictionary] = [
-	{"lines": 0, "shadows": 1, "smoothing": 0, "contact": 0, "spray": 1, "glow": false,
+	{"lines": 0, "shadows": 1, "smoothing": 0, "contact": 0, "spray": 1, "blur": 0, "glow": false,
 		"near": 8.0, "mid": 40.0, "plants": 26.0, "roadside": 0.0, "trees": 650.0,
 		"flakes": 700, "veils": 0},
-	{"lines": 1, "shadows": 2, "smoothing": 1, "contact": 0, "spray": 2, "glow": false,
+	{"lines": 1, "shadows": 2, "smoothing": 1, "contact": 0, "spray": 2, "blur": 0, "glow": false,
 		"near": 10.0, "mid": 60.0, "plants": 34.0, "roadside": 110.0, "trees": 900.0,
 		"flakes": 1500, "veils": 20},
-	{"lines": 2, "shadows": 3, "smoothing": 1, "contact": 0, "spray": 2, "glow": true, "sharpen": 0.5,
+	{"lines": 2, "shadows": 3, "smoothing": 1, "contact": 0, "spray": 2, "blur": 1, "glow": true, "sharpen": 0.5,
 		"near": 26.0, "mid": 135.0, "plants": 58.0, "roadside": 160.0, "trees": 1300.0,
 		"flakes": 2800, "veils": 40},
-	{"lines": 4, "shadows": 4, "smoothing": 3, "contact": 1, "spray": 3, "glow": true,
+	{"lines": 4, "shadows": 4, "smoothing": 3, "contact": 1, "spray": 3, "blur": 1, "glow": true,
 		"near": 42.0, "mid": 200.0, "plants": 78.0, "roadside": 240.0, "trees": 1600.0,
 		"flakes": 4200, "veils": 60},
 ]
@@ -68,7 +69,7 @@ static func save_part(part: String, value: int) -> void:
 
 ## What a part is set to: the player's own choice, or else the preset's.
 static func part_of(level: Level, part: String) -> int:
-	var most: int = {"lines": LINES.size(), "shadows": SHADOWS.size(), "smoothing": SMOOTHING_NAMES.size(), "contact": 2, "spray": SPRAY.size()}[part]
+	var most: int = {"lines": LINES.size(), "shadows": SHADOWS.size(), "smoothing": SMOOTHING_NAMES.size(), "contact": 2, "blur": 2, "spray": SPRAY.size()}[part]
 	var own: int = Settings.read("graphics", part, -1)
 	return own if own >= 0 and own < most else PRESETS[level][part]
 

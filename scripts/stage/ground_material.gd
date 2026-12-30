@@ -28,6 +28,10 @@ const SHADERS := {
 	StageDef.Biome.DESERT: "desert_ground",
 	StageDef.Biome.WINTER: "winter_ground",
 }
+const EXPOSURE := 0.010  ## Seconds. Longer smears the road more.
+const MOST_SMEAR := 0.45  ## Metres.
+
+var _smear := Vector2.ZERO
 
 
 func _init(def: StageDef) -> void:
@@ -57,6 +61,15 @@ func set_shade(shade: SunShade) -> void:
 ## Metres to which the sun casts real shadows.
 func set_shadow_reach(metres: float) -> void:
 	set_shader_parameter("shadow_reach", metres)
+
+
+## How far the ground close to the camera is smeared, for a sense of speed.
+## velocity: of the camera, zero for a sharp picture.
+func set_smear(velocity: Vector3) -> void:
+	var smear := (Vector2(velocity.x, velocity.z) * EXPOSURE).limit_length(MOST_SMEAR)
+	if smear.distance_squared_to(_smear) > 0.0001 or (smear == Vector2.ZERO and _smear != smear):
+		_smear = smear
+		set_shader_parameter("smear", smear)
 
 
 func _noise(seed_value: int, frequency: float, octaves: int, size: int) -> ImageTexture:

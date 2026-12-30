@@ -266,7 +266,7 @@ func _options_page() -> void:
 func _graphics_page() -> void:
 	_title("Graphics", "")
 	_gap(8)
-	# Choosing a preset sets the five parts below it as well.
+	# Choosing a preset sets the six parts below it as well.
 	_choice("Preset", Quality.NAMES, game.quality, func(i: int) -> void:
 		Quality.save(i as Quality.Level)
 		game.set_quality(i)
@@ -278,6 +278,7 @@ func _graphics_page() -> void:
 	_part("Edge smoothing", "smoothing", Quality.SMOOTHING_NAMES, state)
 	_part("Contact shading", "contact", ["Off", "On"], state)
 	_part("Dust and spray", "spray", Quality.SPRAY_NAMES, state)
+	_part("Road blur", "blur", ["Off", "On"], state)
 	_gap(8)
 	_choice("Frame rate limit", FRAME_LIMIT_NAMES, maxi(FRAME_LIMITS.find(Engine.max_fps), 0), func(i: int) -> void:
 		Settings.write("graphics", "max_fps", FRAME_LIMITS[i])

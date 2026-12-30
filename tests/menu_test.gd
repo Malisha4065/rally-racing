@@ -54,6 +54,11 @@ func _ready() -> void:
 	_check("dust works by itself", _game.spray._share == 1.0 and _game.quality == Quality.Level.HIGH)
 	_press("Dust and spray")
 	_check("and can be off", not _game.spray.visible)
+	_game.stage.ground.set_smear(Vector3(30, 0, 0))
+	_check("the road is blurred at speed", _game._blurs_road and _game.stage.ground.get_shader_parameter("smear").x > 0.2)
+	_press("Road blur")
+	await _frames(2)
+	_check("and sharp when that is off", not _game._blurs_road and _game.stage.ground.get_shader_parameter("smear") == Vector2.ZERO)
 	_press("Edge smoothing")
 	_check("edge smoothing works by itself", get_viewport().msaa_3d == Viewport.MSAA_2X
 			and get_viewport().screen_space_aa == Viewport.SCREEN_SPACE_AA_DISABLED)
