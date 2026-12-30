@@ -26,6 +26,8 @@ uniform vec3 mud_color : source_color = vec3(0.56, 0.46, 0.36);
 uniform float dirt = 0.0;
 uniform float dirt_height = 0.95;
 instance uniform float outside = 0.0; // 0 cabin, 1 bodywork, 2 wheels
+instance uniform float coat = 0.0; // Dust, mud or snow that a wheel picked up from the road.
+instance uniform vec3 coat_color : source_color = vec3(0.5);
 
 varying vec3 spot;
 varying vec3 facing;
@@ -152,6 +154,14 @@ void fragment() {
 		rough = mix(rough, 0.96, mud);
 		metal *= 1.0 - mud;
 		light *= 1.0 - mud * 0.5;
+	}
+	if (coat > 0.0) {
+		// Packed into the grooves, and rubbed off where the tyre meets the road.
+		float lump = texture(mud_tex, p * 2.3 + 0.2).a;
+		float cover = coat * clamp(mix(0.42, 1.0, 1.0 - occlusion) + (lump - 0.5) * 0.9, 0.0, 1.0);
+		base = mix(base, coat_color * (0.62 + 0.45 * lump), cover);
+		rough = mix(rough, 0.97, cover);
+		metal *= 1.0 - cover;
 	}
 	ALBEDO = base;
 	ROUGHNESS = rough;

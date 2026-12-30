@@ -55,6 +55,7 @@ INTAKE = [(-.555, .285), (.555, .285), (.455, .590), (-.455, .590)]
 DUCT = [(.655, .325), (.765, .375), (.760, .585), (.690, .565)]
 EXIT = [(-.50, .262), (.50, .262), (.45, .385), (-.45, .385)]
 ARCH = .388  # Radius of the wheel openings.
+CUT_AWAY = [(.625, -.05), (1.1, -.05), (1.1, .405), (.735, .385), (.665, .33)]  # Bumper corners behind the rear wheels.
 VENT = [(.17, 1.29), (.46, 1.205), (.44, 1.385), (.17, 1.485)]
 
 
@@ -161,7 +162,19 @@ def make_shell():
     cutter.data.polygons.foreach_set("material_index", [3] * len(cutter.data.polygons))
     cut = shell.modifiers.new("arches", "BOOLEAN")
     cut.operation, cut.object, cut.solver = "DIFFERENCE", cutter, "EXACT"
+    # These run into the wheel openings, so they need a cut of their own.
+    corners = Part("corners")
+    for flip in (list, mirrored):
+        prism(corners, flip(CUT_AWAY), -2.5, -1.60)
+    corners = corners.build()
+    corners.data.materials.clear()
+    for name in SKIN:
+        corners.data.materials.append(material(name))
+    corners.data.polygons.foreach_set("material_index", [3] * len(corners.data.polygons))
+    cut = shell.modifiers.new("corners", "BOOLEAN")
+    cut.operation, cut.object, cut.solver = "DIFFERENCE", corners, "EXACT"
     done = evaluated_mesh(shell)
+    bpy.data.objects.remove(corners)
     bpy.data.objects.remove(cutter)
     bpy.data.objects.remove(shell)
     return done, whole
@@ -317,7 +330,7 @@ def exterior(part, surface):
         for y in (-.60, -.20, .20, .60):
             part.bolt((.9005 * side, y, .212), (side, 0, 0), .006)
         # Mud flaps hang from a clamp bar.
-        for x, y, w, h in ((.79, -1.755, .29, .30), (.80, .755, .25, .22)):
+        for x, y, w, h in ((.79, -1.700, .29, .17), (.80, .755, .25, .22)):
             part.box((x * side, y, .40 - h / 2), (w * .82, .006, h), "rubber", .002)
             part.box((x * side, y - .006, .392), (w * .82, .008, .020), "metal", .002)
     surface.patch(part, "rear", EXIT, "mesh", -.030, 20, 4)

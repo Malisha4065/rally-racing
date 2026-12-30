@@ -28,6 +28,8 @@ func _ready() -> void:
 
 	_car.handbrake = 1.0
 	await _watch(180)
+	_check("standing wheels are not smeared", _car.model._blurs[2]._shown == 0.0)
+	_check("the ground under the car is shaded", _shade()._body.modulate.a > 0.6)
 	_check("stands still when the car does (%.3f)" % sway.now.length(), sway.now.length() < 0.004)
 	_car.handbrake = 0.0
 	_car.throttle = 1.0
@@ -45,6 +47,10 @@ func _ready() -> void:
 	_check("the car bounces in the picture", drive.high - drive.low > 4.0 and drive.high < 45.5 and drive.low > -45.5)
 	_check("tyres never come through the body (%.3f m)" % drive.deepest, drive.deepest < 0.0001)
 
+	var rear := _car.wheels[2]
+	_check("fast wheels are smeared", drive.smeared > 0.9)
+	_check("tyres pick up dust (%.2f)" % _car.model._coats[2].a, _car.model._coats[2].a > 0.45)
+	_check("tyres press into the ground (%.0f mm)" % (rear.sunk * 1000.0), rear.sunk > 0.010 and rear.sunk < 0.045)
 	pilot.queue_free()
 	await get_tree().physics_frame
 	_car.throttle = 0.0
@@ -59,13 +65,18 @@ func _ready() -> void:
 	get_tree().quit(_failures)
 
 
+func _shade() -> GroundShade:
+	return _car.model.get_children().filter(func(n: Node) -> bool: return n is GroundShade)[0]
+
+
 func _watch(steps: int, stage: Stage = null) -> Dictionary:
-	var seen := {"nose_up": -INF, "nose_down": INF, "lean_right": -INF, "lean_left": INF, "low": INF, "high": -INF, "deepest": -INF}
+	var seen := {"nose_up": -INF, "nose_down": INF, "lean_right": -INF, "lean_left": INF, "low": INF, "high": -INF, "deepest": -INF, "smeared": 0.0}
 	for i in steps:
 		if stage:
 			stage.stream(_car.global_position)
 		await get_tree().physics_frame
 		var now := _car.model.sway.now
+		seen.smeared = maxf(seen.smeared, _car.model._blurs[2]._shown)
 		seen.nose_up = maxf(seen.nose_up, rad_to_deg(now.x))
 		seen.nose_down = minf(seen.nose_down, rad_to_deg(now.x))
 		seen.lean_right = maxf(seen.lean_right, rad_to_deg(now.y))

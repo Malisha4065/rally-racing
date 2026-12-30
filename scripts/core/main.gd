@@ -295,6 +295,7 @@ func _set_country() -> void:
 	SoundBuses.set_echo(0.0)
 	if desert:
 		sound.open_wind = "desert_wind"
+		car.model.set_desert()
 		car.model.mirror.set_shader_parameter("open_country", 1.0)
 		car.model.mirror.set_shader_parameter("trees_color", Color(0.72, 0.49, 0.33))
 		car.model.mirror.set_shader_parameter("road_color", Color(0.76, 0.57, 0.40))

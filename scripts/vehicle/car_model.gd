@@ -9,6 +9,16 @@ const WIPE_ANGLE := deg_to_rad(96.0)
 const WIPE_TIME := 1.15
 const WHEEL_PARTS := ["Wheel", "Brake"]  ## Copied to each corner.
 const UNSPRUNG := ["AxleFront", "AxleRear", "Coil"]  ## Follow the wheels, not the body.
+## What sticks to the tyres: the colour, and how much of it.
+const COATS := {
+	Surface.Type.GRAVEL: Color(0.47, 0.41, 0.34, 0.62), Surface.Type.GRASS: Color(0.30, 0.25, 0.18, 0.55),
+	Surface.Type.SAND: Color(0.76, 0.58, 0.41, 0.85), Surface.Type.PACKED_SAND: Color(0.72, 0.55, 0.40, 0.75),
+	Surface.Type.MUD: Color(0.24, 0.19, 0.14, 0.9), Surface.Type.SNOW: Color(0.88, 0.91, 0.95, 0.80),
+	Surface.Type.PACKED_SNOW: Color(0.86, 0.89, 0.94, 0.62), Surface.Type.ICE: Color(0.80, 0.86, 0.92, 0.35),
+	Surface.Type.TARMAC: Color(0.40, 0.37, 0.33, 0.10), Surface.Type.WET_TARMAC: Color(0.16, 0.16, 0.17, 0.25),
+}
+const COAT_IN := 45.0  ## Metres of driving that change most of it.
+const DESERT_DUST := Color(0.74, 0.57, 0.42)
 const FRESH_DIRT := 0.12  ## The drive to the start leaves a little dust.
 
 ## Materials: colour, roughness, metallic, kind (0 hard, 1 carbon, 2 suede,
@@ -79,6 +89,7 @@ var dash := DashDisplay.new()
 var crew: CrewPose
 var mirror: ShaderMaterial
 var wiping := false
+var is_desert := false
 var dirt := FRESH_DIRT  ## 0 = just washed, 1 = end of a long stage.
 
 var _shown_dirt := 0.0
@@ -89,6 +100,12 @@ var _screen := SubViewport.new()
 var _wipe_phase := 0.0
 var _shift_push := 0.0
 var _coils: Array[Node3D] = []
+var _wheel_parts := []  ## For each wheel, what gets dirty.
+var _blurs: Array[WheelBlur] = []
+var _coats: Array[Color] = []
+var _shown_coats: Array[Color] = []
+var _sandy := Color(DESERT_DUST, 0.7)
+var _blur_look := ShaderMaterial.new()
 
 
 func _init(target: Car) -> void:
@@ -130,6 +147,7 @@ func _init(target: Car) -> void:
 	car.damage.changed.connect(_show_damage)
 	for i in 4:
 		_add_wheel(car.wheels[i], i % 2 == 0)
+	add_child(GroundShade.new(car))
 	_find_axles()
 	_parts.Wheel.free()
 	_parts.Brake.free()
@@ -158,6 +176,8 @@ func _add_shade(at: Vector3, size: Vector3) -> void:
 
 
 func _ready() -> void:
+	for part: VisualInstance3D in find_children("*", "GeometryInstance3D", true, false):
+		part.layers = GroundShade.CAR_LAYER
 	_show_dirt()
 	for look: String in ["screen", "trip"]:
 		_materials[look].set_shader_parameter("picture", _screen.get_texture())
@@ -226,15 +246,30 @@ func _make_materials() -> void:
 
 
 func _add_wheel(wheel: Car.Wheel, is_left: bool) -> void:
+	if _blurs.is_empty():
+		_blur_look.shader = load("res://shaders/wheel_blur.gdshader")
+		_blur_look.set_shader_parameter("rim_color", car.spec.rim_color)
+		_blur_look.set_shader_parameter("noise_tex", load("res://assets/textures/car_detail.png"))
+		_blur_look.render_priority = -3  # Behind the dust and the windows.
 	wheel.hub = Node3D.new()
 	wheel.visual = Node3D.new()
 	wheel.hub.add_child(wheel.visual)
 	add_child(wheel.hub)
+	var dirty := []
 	for name_: String in WHEEL_PARTS:
 		var copy: MeshInstance3D = _parts[name_].duplicate()
 		# The model faces right; turn it round for the left side.
 		copy.transform = Transform3D(Basis(Vector3.UP, PI if is_left else 0.0), Vector3.ZERO)
 		(wheel.visual if name_ == "Wheel" else wheel.hub).add_child(copy)
+		dirty.append(copy)
+	var blur := WheelBlur.new(car.spec, _blur_look)
+	blur.basis = Basis(Vector3.UP, PI if is_left else 0.0)
+	wheel.hub.add_child(blur)
+	dirty.append(blur)
+	_blurs.append(blur)
+	_wheel_parts.append(dirty)
+	_coats.append(Color(COATS[Surface.Type.GRAVEL], 0.2))
+	_shown_coats.append(Color(0, 0, 0, -1))
 
 
 ## Cars with live axles show them, with a spring and damper at each corner.
@@ -337,11 +372,40 @@ func _process(dt: float) -> void:
 	_turn("Shifter", Vector3.RIGHT, crew.lever_push * 0.16)
 	_turn("Handbrake", Vector3.RIGHT, crew.brake_pull * 0.30)
 
+	_dirty_wheels(dt)
 	if car.wheels[2].grounded and not car.wheels[2].surface in CLEAN:
-		dirt = minf(dirt + car.linear_velocity.length() * dt / 9000.0, 1.0)
+		dirt = minf(dirt + car.linear_velocity.length() * dt / 6500.0, 1.0)
 		if absf(dirt - _shown_dirt) > 0.002:
 			_shown_dirt = dirt
 			_show_dirt()
+
+
+## The tyres take on the colour of the road.
+func _dirty_wheels(dt: float) -> void:
+	for i in 4:
+		var wheel := car.wheels[i]
+		_blurs[i].show_spin(wheel.spin)
+		if wheel.grounded:
+			var rolled := absf(wheel.spin) * car.spec.wheel_radius * dt
+			var wanted: Color = _sandy if is_desert and wheel.surface == Surface.Type.GRAVEL else COATS[wheel.surface]
+			_coats[i] = _coats[i].lerp(wanted, 1.0 - exp(-rolled / COAT_IN))
+		var now := _coats[i]
+		var shown := _shown_coats[i]
+		if absf(now.a - shown.a) + absf(now.r - shown.r) + absf(now.b - shown.b) > 0.015:
+			_shown_coats[i] = now
+			for part: MeshInstance3D in _wheel_parts[i]:
+				part.set_instance_shader_parameter("coat", now.a)
+				part.set_instance_shader_parameter("coat_color", Color(now, 1.0))
+
+
+## The dust of the country the car drives in.
+func set_desert() -> void:
+	is_desert = true
+	for i in 4:
+		_coats[i] = Color(DESERT_DUST, 0.35)
+	for look: String in _materials:
+		if look not in ["screen", "trip", "mirror", "glass", "lens", "lens_red"]:
+			_materials[look].set_shader_parameter("mud_color", DESERT_DUST)
 
 
 func _turn(part: String, axis: Vector3, angle: float) -> void:

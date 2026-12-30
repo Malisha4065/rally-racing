@@ -29,7 +29,8 @@ func _ready() -> void:
 
 	for i in 4:
 		var hub := car.wheels[i].hub.position
-		_check("wheel %d sits on the ground (hub at %.3f m)" % [i, hub.y], absf(hub.y - car.spec.wheel_radius) < 0.02)
+		var sunk := car.wheels[i].sunk
+		_check("wheel %d sits on the ground (hub at %.3f m, %.3f m deep)" % [i, hub.y, sunk], absf(hub.y + sunk - car.spec.wheel_radius) < 0.02)
 
 	if model._parts.has("AxleFront"):
 		var axle: Node3D = model._parts.AxleFront

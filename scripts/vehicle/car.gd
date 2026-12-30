@@ -12,6 +12,13 @@ const RAY_TOP := 0.8
 const MIN_SLIP_SPEED := 3.0
 const AIR_DENSITY := 1.2
 
+## How deep the tyres press into the ground, in metres.
+const SINKS := {
+	Surface.Type.GRAVEL: 0.016, Surface.Type.GRASS: 0.020, Surface.Type.SAND: 0.038,
+	Surface.Type.PACKED_SAND: 0.018, Surface.Type.MUD: 0.034, Surface.Type.SNOW: 0.040,
+	Surface.Type.PACKED_SNOW: 0.016,
+}
+
 class Wheel:
 	var position := Vector3.ZERO  ## Contact patch in car space at rest.
 	var is_front := false
@@ -25,6 +32,7 @@ class Wheel:
 	var surface := Surface.Type.GRAVEL
 	var slip := 0.0  ## 1 = at the grip limit, more = sliding.
 	var skid := Vector3.ZERO  ## m/s of the rubber over the ground.
+	var sunk := 0.0  ## Metres into loose ground, only for the eye.
 	var hub: Node3D  ## Moves with suspension and steering.
 	var visual: Node3D  ## Child of hub that also spins.
 
@@ -344,7 +352,10 @@ func _update_visuals(dt: float) -> void:
 		var wheel := wheels[i]
 		wheel.angle = wrapf(wheel.angle - wheel.spin * dt, -PI, PI)
 		if wheel.visual:
-			var height := spec.wheel_radius - _sag + minf(wheel.compression, spec.travel)
+			# Loose ground gives way under the tyre.
+			var deep: float = SINKS.get(wheel.surface, 0.004) if wheel.grounded else 0.0
+			wheel.sunk = lerpf(wheel.sunk, deep, 1.0 - exp(-dt * 9.0))
+			var height := spec.wheel_radius - _sag + minf(wheel.compression, spec.travel) - wheel.sunk
 			wheel.hub.position = wheel.position + Vector3.UP * height
 			# A bent wheel leans in and points the wrong way.
 			var lean := damage.suspension[i] * (-0.16 if i % 2 == 0 else 0.16)

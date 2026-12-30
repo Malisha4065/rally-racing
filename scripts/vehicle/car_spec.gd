@@ -25,6 +25,10 @@ extends Resource
 @export var track := 1.58
 @export var wheel_radius := 0.325
 @export var wheel_width := 0.2
+@export var rim_radius := 0.178
+## How far the spokes stand out from the middle of the wheel.
+@export var rim_face := 0.077
+@export var rim_color := Color(0.84, 0.84, 0.82)
 @export var wheel_inertia := 1.25
 @export var max_steer_degrees := 36.0
 ## Surface.Type -> times the usual grip and rolling resistance on it.
@@ -138,6 +142,9 @@ static func bastion() -> CarSpec:
 	spec.track = 1.70
 	spec.wheel_radius = 0.42
 	spec.wheel_width = 0.28
+	spec.rim_radius = 0.186
+	spec.rim_face = 0.064
+	spec.rim_color = Color(0.46, 0.36, 0.25)
 	spec.wheel_inertia = 3.4
 	spec.max_steer_degrees = 35.0
 	spec.tyre_grip = {

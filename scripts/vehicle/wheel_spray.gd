@@ -170,7 +170,9 @@ func _throw(i: int, wheel: Car.Wheel, pose: Transform3D, dt: float, most: int) -
 	var skid := wheel.skid.length()
 	# A tyre throws little until the rubber really moves over the ground.
 	skid = maxf(skid - 0.6, 0.0)
-	var rolled := speed * smoothstep(3.0, FULL_SPEED, speed)
+	# Even a slow wheel stirs up a little.
+	var rolled := speed * maxf(smoothstep(3.0, FULL_SPEED, speed), 0.5 * smoothstep(0.8, 2.5, speed) * smoothstep(12.0, 3.0, speed))
+	var small := lerpf(0.4, 1.0, smoothstep(2.0, 11.0, speed + skid * 1.5))
 	var press := clampf(wheel.load / (_car.spec.mass * 2.45), 0.0, 1.4)
 	var behind := pose.basis.z * _car.spec.wheel_radius * 0.7
 	var at := pose * wheel.position
@@ -179,13 +181,13 @@ func _throw(i: int, wheel: Car.Wheel, pose: Transform3D, dt: float, most: int) -
 	_owed_clouds[i] += (rolled * look.roll + skid * look.skid) * press * _share * dt
 	# Few clouds have to look like many.
 	var tint: Color = look.cloud
-	tint.a = minf(tint.a / sqrt(_share), 0.9) * smoothstep(1.0, 9.0, rolled + skid * 1.5)
+	tint.a = minf(tint.a / sqrt(_share), 0.9) * maxf(smoothstep(1.0, 9.0, rolled + skid * 1.5), 0.45 * smoothstep(0.1, 0.8, rolled))
 	while _owed_clouds[i] >= 1.0:
 		_owed_clouds[i] -= 1.0
 		var ago := _rng.randf() * dt
 		var way := velocity * _rng.randf_range(0.12, 0.34) + wheel.skid * _rng.randf_range(0.15, 0.45) + _scatter(0.9)
 		way.y = absf(way.y) * 0.5 + _rng.randf_range(0.3, 1.1) + minf(skid * 0.06, 0.8)
-		_start_cloud(at + behind - velocity * ago + _scatter(0.12), way, look, tint, ago)
+		_start_cloud(at + behind - velocity * ago + _scatter(0.12), way, look, tint, ago, small)
 
 	_owed_bits[i] += (rolled * look.bits_roll + skid * look.bits_skid) * press * _share * dt
 	var thrown := 0
@@ -226,10 +228,10 @@ func _scatter(reach: float) -> Vector3:
 
 
 ## The shader finds these numbers where a transform would normally be.
-func _start_cloud(at: Vector3, way: Vector3, look: Dictionary, tint: Color, ago: float) -> void:
+func _start_cloud(at: Vector3, way: Vector3, look: Dictionary, tint: Color, ago: float, scale_ := 1.0) -> void:
 	var many := _clouds.multimesh
 	var life: float = look.life * _rng.randf_range(0.65, 1.25)
-	var sizes: Vector2 = look.size * _rng.randf_range(0.75, 1.2)
+	var sizes: Vector2 = look.size * _rng.randf_range(0.75, 1.2) * scale_
 	many.set_instance_transform(_next_cloud, Transform3D(Basis(way, Vector3(sizes.x, sizes.y, life), Vector3(_now - ago, _rng.randf(), 0.0)), at))
 	many.set_instance_color(_next_cloud, tint)
 	many.set_instance_custom_data(_next_cloud, Color(wind.x, wind.y, wind.z))

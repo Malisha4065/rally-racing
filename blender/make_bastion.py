@@ -332,7 +332,7 @@ def flares(part, surface):
                 part.bolt(Vector(((skin[i] + .088) * side, y + u, ARCH_Z + v)), n, .0075)
     for side in (1, -1):  # Mud flaps
         for y, z in ((.735, .44), (-1.868, .44)):
-            part.box((.850 * side, y, z), (.250, .007, .270), "rubber", .002)
+            part.box((.850 * side, y, z + .035), (.250, .007, .200), "rubber", .002)
             part.box((.850 * side, y - .008, z + .125), (.250, .010, .026), "trim", .002)
             for dx in (-.09, 0, .09):
                 part.bolt((.850 * side + dx, y - .013, z + .125), (0, -1, 0), .0055)
