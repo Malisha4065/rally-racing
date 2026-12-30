@@ -8,6 +8,7 @@ const WHEEL_TURN := deg_to_rad(230.0)  ## Steering wheel angle at full lock.
 const WIPE_ANGLE := deg_to_rad(96.0)
 const WIPE_TIME := 1.15
 const WHEEL_PARTS := ["Wheel", "Brake"]  ## Copied to each corner.
+const UNSPRUNG := ["AxleFront", "AxleRear", "Coil"]  ## Follow the wheels, not the body.
 const FRESH_DIRT := 0.12  ## The drive to the start leaves a little dust.
 
 ## Materials: colour, roughness, metallic, kind (0 hard, 1 carbon, 2 suede,
@@ -72,6 +73,8 @@ const GLOWS := {
 }
 
 var car: Car
+var shell := Node3D.new()  ## Everything that sits on the springs.
+var sway: BodySway
 var dash := DashDisplay.new()
 var crew: CrewPose
 var mirror: ShaderMaterial
@@ -90,6 +93,8 @@ var _coils: Array[Node3D] = []
 
 func _init(target: Car) -> void:
 	car = target
+	sway = BodySway.new(car)
+	add_child(shell)
 	_make_materials()
 	var scene: Node = load("res://assets/models/%s.glb" % car.spec.model).instantiate()
 	for part: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
@@ -103,7 +108,7 @@ func _init(target: Car) -> void:
 			_parts[String(part.name)] = part
 			continue
 		part.transform = at
-		add_child(part)
+		(self if String(part.name) in UNSPRUNG else shell).add_child(part)
 		_parts[String(part.name)] = part
 		_rest[String(part.name)] = at.basis
 	scene.free()
@@ -149,7 +154,7 @@ func _add_shade(at: Vector3, size: Vector3) -> void:
 	shade.mesh = box
 	shade.position = at
 	shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-	add_child(shade)
+	shell.add_child(shade)
 
 
 func _ready() -> void:
@@ -246,7 +251,8 @@ func _find_axles() -> void:
 
 
 ## Wheels move in physics steps, and what hangs on them has to follow.
-func _physics_process(_dt: float) -> void:
+func _physics_process(dt: float) -> void:
+	shell.transform = sway.step(dt)
 	if _coils.is_empty():
 		return
 	for end in 2:

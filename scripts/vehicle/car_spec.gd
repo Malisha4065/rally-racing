@@ -38,6 +38,8 @@ extends Resource
 @export var travel := 0.27
 @export var anti_roll_front := 9000.0
 @export var anti_roll_rear := 11000.0
+## How much the body leans and dives for the eye: 1 = like the first car.
+@export var sway := 1.0
 
 @export_group("Engine")
 ## x = rpm, y = full-boost torque in Nm.
@@ -125,6 +127,7 @@ static func bastion() -> CarSpec:
 	spec.labels = "bastion_labels"
 	spec.number = "27"
 	spec.mass = 1950.0
+	spec.sway = 1.3
 	spec.centre_of_mass = Vector3(0.0, 0.66, -0.05)
 	spec.body_size = Vector3(1.94, 1.95, 4.1)
 	spec.drag_area = 1.35

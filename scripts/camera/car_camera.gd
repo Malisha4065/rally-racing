@@ -25,6 +25,8 @@ const ZOOM_STEP := 1.08
 const ZOOM_LIMITS := Vector2(0.5, 1.25)  ## Times the usual field of view,
 const DISTANCE_LIMITS := Vector2(0.65, 2.6)  ## or the usual distance when chasing.
 const ABOVE_GROUND := 0.4
+const CALM := 3.2  ## rad/s. The chase view follows hills but not bumps: lower is calmer.
+const MOST_BEHIND := 0.45  ## Metres the car may rise or drop before the chase view does.
 
 var look_mode := Look.STAYS
 var mouse_speed := 1
@@ -34,6 +36,8 @@ var car: Car
 var view := View.CHASE
 var _mounts := {}  ## View -> place on the car.
 var _heading := Vector3.FORWARD
+var _height := NAN  ## Of the car, without the bumps,
+var _climb := 0.0  ## and how fast it changes.
 var _last_velocity := Vector3.ZERO
 var _push := Vector3.ZERO  ## Smoothed acceleration the driver feels.
 var _turns := {}  ## View -> how far the mouse turned it: right-left, up-down.
@@ -113,6 +117,8 @@ func set_view(new_view: View) -> void:
 	_turn = _turns[view]
 	_zoom = _zooms[view]
 	car.model.set_inside(view == View.COCKPIT)
+	car.model.sway.is_on = view == View.CHASE
+	_height = NAN
 
 
 func _physics_process(dt: float) -> void:
@@ -161,15 +167,34 @@ func _process(dt: float) -> void:
 		_heading = wanted
 	_heading = _heading.normalized()
 	fov = 62.0 + clampf(speed * 0.25, 0.0, 14.0)
-	var focus := body.origin + Vector3.UP * 1.15 * car.spec.view_scale
+	var focus := Vector3(body.origin.x, _calm_height(body.origin.y, dt), body.origin.z) + Vector3.UP * 1.15 * car.spec.view_scale
+	# The car pulls away a little when it speeds up, and comes closer when it brakes.
+	var back := 5.4 + clampf(-_push.z * 0.035, -0.32, 0.32)
 	# The mouse swings the camera around the car.
 	var around := Basis(Vector3.UP, _turn.x) * Basis.looking_at(_heading) * Basis(Vector3.RIGHT, _turn.y)
-	var eye := focus + around * (Vector3(0.0, 1.0, 5.4) * _zoom * car.spec.view_scale)
+	var eye := focus + around * (Vector3(0.0, 1.0, back) * _zoom * car.spec.view_scale)
 	if ground_height.is_valid():
 		eye.y = maxf(eye.y, ground_height.call(eye.x, eye.z) + ABOVE_GROUND)
 	global_position = eye
 	look_at(focus + around * Vector3(0.0, 0.0, -3.0))
 
 
+## The height of the car without the bumps, so the car is seen to bounce and not
+## the world. It does not lag behind on a steady slope.
+func _calm_height(height: float, dt: float) -> float:
+	if is_nan(_height) or absf(height - _height) > 3.0:
+		_height = height
+		_climb = car.linear_velocity.y
+	var left := minf(dt, 0.1)
+	while left > 0.0:
+		var step := minf(left, 0.01)
+		left -= step
+		_height += (_climb + 2.0 * CALM * (height - _height)) * step
+		_climb += CALM * CALM * (height - _height) * step
+	_height = clampf(_height, height - MOST_BEHIND, height + MOST_BEHIND)
+	return _height
+
+
 func snap() -> void:
+	_height = NAN
 	_heading = -car.global_basis.z
