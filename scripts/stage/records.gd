@@ -1,12 +1,16 @@
 class_name Records
 ## Best run on each stage: the total and the time at each split.
 
+## Goes up when the roads change so much that old times no longer compare. Those
+## stay in the file, under their old names.
+const ROADS := 2
+
 static var file_path := "user://records.cfg"  ## Tests use a file of their own.
 
 
 static func key(def: StageDef, car: CarSpec) -> String:
-	return "%d-%d%s%s-%s" % [def.seed_value, def.length, "-reversed" if def.reversed else "",
-			"-snow" if def.biome == StageDef.Biome.WINTER else "", car.model]
+	return "%d-%d%s%s-%s-roads%d" % [def.seed_value, def.length, "-reversed" if def.reversed else "",
+			"-snow" if def.biome == StageDef.Biome.WINTER else "", car.model, ROADS]
 
 
 ## Returns {} when the stage has not been finished yet.

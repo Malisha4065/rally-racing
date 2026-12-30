@@ -29,6 +29,7 @@ func _measure(surface: int) -> void:
 	add_child(area)
 	var car := Car.new(_spec)
 	car.surface_lookup = func(_p: Vector3) -> int: return surface
+	car.stoniness = 0.0  # Shows whether the car itself pulls to one side.
 	add_child(car)
 	car.gearbox.set_mode(Gearbox.Mode.SEQUENTIAL)
 	car.place(Transform3D(Basis.IDENTITY, Vector3(0, 0.05, 0)))
@@ -53,6 +54,13 @@ func _measure(surface: int) -> void:
 	_check("0-100 km/h (s)", to_hundred, limits.hundred[0], limits.hundred[1])
 	_check("top speed (km/h)", top, limits.top[0], limits.top[1])
 	_check("drift from straight line (m)", absf(car.global_position.x), 0.0, 2.0)
+
+	car.stoniness = 1.0
+	var from := car.global_position
+	var heading := -car.global_basis.z
+	await _wait(8.0)
+	var moved := car.global_position - from
+	_check("wanders on stones, hands off (m in %.0f)" % moved.length(), moved.slide(heading).slide(Vector3.UP).length(), 0.0, 6.0)
 
 	# Brake from 100 km/h.
 	car.throttle = 0.0

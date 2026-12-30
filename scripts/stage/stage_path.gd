@@ -3,6 +3,13 @@ extends RefCounted
 ## Builds the road centreline and answers height and distance queries.
 ## Safe to query from worker threads once built.
 
+## Height of the bumps on a good and on a worn stretch of road, in metres.
+const ROUGHNESS := {
+	StageDef.Biome.FOREST: Vector2(0.025, 0.044),
+	StageDef.Biome.DESERT: Vector2(0.024, 0.044),
+	StageDef.Biome.WINTER: Vector2(0.018, 0.034),
+}
+const SMOOTH := 0.010  ## The same on tarmac and ice.
 const SPACING := 2.0
 const CELL := 32.0
 const CLEARANCE := 48.0  ## Minimum gap between separate parts of the road.
@@ -651,9 +658,21 @@ func ground(x: float, z: float) -> Vector2:
 func surface_height(distance: float, offset: float) -> float:
 	var centre := sample(distance)
 	var bank := value_at(banks, distance)
-	var bumps := _rough.get_noise_2d(distance, offset * 1.5) * 0.022
+	var worn := roughness(distance)
+	var bumps := _rough.get_noise_2d(distance, offset * 1.5) * worn
 	var rut := absf(absf(offset) - 0.8) / 0.32
-	return centre.y - bank * offset + bumps - 0.022 * exp(-rut * rut)
+	return centre.y - bank * offset + bumps - minf(worn, 0.036) * exp(-rut * rut)
+
+
+## Height of the bumps in metres. Some stretches are far more worn than others.
+## Bends stay smoother, so the tyres can hold the road, and so do tarmac and ice.
+func roughness(distance: float) -> float:
+	var worst: Vector2 = ROUGHNESS[def.biome]
+	var worn := lerpf(worst.x, worst.y, smoothstep(-0.15, 0.40, _rough.get_noise_1d(distance / 36.0 + 900.0)))
+	worn = lerpf(worn, worst.x, 0.8 * smoothstep(0.002, 0.008, absf(value_at(curvatures, distance))))
+	if not ice.is_empty():
+		worn = lerpf(worn, SMOOTH, clampf(maxf(value_at(ice, distance), value_at(thaw, distance)), 0.0, 1.0))
+	return worn
 
 
 func surface_at(position: Vector3) -> int:

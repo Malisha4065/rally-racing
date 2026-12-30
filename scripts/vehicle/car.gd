@@ -12,6 +12,12 @@ const RAY_TOP := 0.8
 const MIN_SLIP_SPEED := 3.0
 const AIR_DENSITY := 1.2
 
+## How high the stones and holes are that the wheels roll over, in metres.
+const STONES := {
+	Surface.Type.GRAVEL: 0.022, Surface.Type.GRASS: 0.034, Surface.Type.SAND: 0.016,
+	Surface.Type.PACKED_SAND: 0.014, Surface.Type.MUD: 0.022, Surface.Type.SNOW: 0.016,
+	Surface.Type.PACKED_SNOW: 0.010,
+}
 ## How deep the tyres press into the ground, in metres.
 const SINKS := {
 	Surface.Type.GRAVEL: 0.016, Surface.Type.GRASS: 0.020, Surface.Type.SAND: 0.038,
@@ -43,6 +49,7 @@ var model: CarModel
 var damage := Damage.new()
 var wheels: Array[Wheel] = []
 var steer_angle := 0.0
+var stoniness := 1.0  ## Times the usual height of stones and holes.
 var self_steer := 0.45  ## How far the front wheels follow a slide by themselves.
 var in_snow := 0.0  ## How deep a corner is in a snowbank, 0 to 1,
 var snow_side := Vector3.ZERO  ## and which corner, in car space.
@@ -66,6 +73,7 @@ var _sag := 0.0
 ## What these tyres make of each Surface.Type.
 var _grip := PackedFloat32Array()
 var _drag := PackedFloat32Array()
+var _stones := FastNoiseLite.new()
 var _velocity_before := Vector3.ZERO
 var _cough := 0.0  ## Seconds left of a misfire.
 ## Pedals after the gearbox has interpreted them (swapped in auto reverse).
@@ -97,6 +105,9 @@ func _init(car_spec: CarSpec = null) -> void:
 	physics_material_override.friction = 0.35
 	physics_material_override.bounce = 0.05
 	_sag = spec.mass * 9.8 / 4.0 / spec.spring_rate
+	_stones.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	_stones.frequency = 1.0 / 1.8
+	_stones.fractal_octaves = 1
 	for type in Surface.DATA.size():
 		_grip.append(Surface.DATA[type].grip * spec.tyre_grip.get(type, 1.0))
 		_drag.append(Surface.DATA[type].drag * spec.tyre_drag.get(type, 1.0))
@@ -223,6 +234,7 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 func _update_suspension() -> void:
 	var up := global_basis.y
 	var space := get_world_3d().direct_space_state
+	var rolling := smoothstep(0.5, 4.0, linear_velocity.length())
 	for wheel in wheels:
 		var top := global_transform * (wheel.position + Vector3.UP * RAY_TOP)
 		var reach := RAY_TOP + _sag
@@ -238,6 +250,9 @@ func _update_suspension() -> void:
 		wheel.normal = hit.normal
 		wheel.compression = reach - top.distance_to(wheel.contact)
 		wheel.surface = surface_lookup.call(wheel.contact)
+		# Stones and holes too small for the shape of the road.
+		var stone: float = STONES.get(wheel.surface, 0.001) * stoniness * _stones.get_noise_2d(wheel.contact.x, wheel.contact.z)
+		wheel.compression = maxf(wheel.compression + stone * rolling, 0.0)
 
 	for i in 4:
 		var wheel := wheels[i]

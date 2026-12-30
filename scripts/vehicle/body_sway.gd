@@ -12,7 +12,7 @@ const MOST_HEAVE := 0.055
 const CENTRE := Vector3(0.0, 0.38, 0.0)  ## What the body turns about.
 const SPRING := 12.5  ## rad/s of the body on its springs: two swings a second.
 const DAMPING := 0.33  ## 1 = never swings back.
-const SHAKE := 0.030  ## Metres on the roughest ground.
+const SHAKE := 0.020  ## Metres on the roughest ground.
 const DEEPEST := 0.15  ## Metres the wheels may go into the arches.
 
 ## How rough the ground is, 0 to 1.

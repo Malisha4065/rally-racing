@@ -33,9 +33,17 @@ func _physics_process(_dt: float) -> void:
 	while ahead < 170.0:
 		var grip := car.grip_on(path.road_surface(distance + ahead)) * 9.8 * pace
 		var curvature := absf(path.value_at(path.curvatures, distance + ahead))
-		var corner_speed := sqrt(grip / maxf(curvature, 0.0025))
+		# The car gets light over a crest and holds the road less.
+		var crest := maxf(_crest(distance + ahead), 0.0)
+		var corner_speed := sqrt(grip / maxf(curvature + grip / 9.8 * crest * smoothstep(0.002, 0.006, curvature), 0.0025))
 		allowed = minf(allowed, sqrt(corner_speed * corner_speed + 2.0 * grip * 0.6 * ahead))
 		ahead += 4.0
 	var error := allowed - speed
 	car.throttle = clampf(error * 0.35, 0.0, 1.0)
 	car.brake = clampf(-error * 0.3 - 0.1, 0.0, 1.0) if speed > 2.0 else 0.0
+
+
+## How sharply the road curves over a hill, in 1/m. Below zero in a dip.
+func _crest(at: float) -> float:
+	const REACH := 9.0
+	return (2.0 * path.sample(at).y - path.sample(at - REACH).y - path.sample(at + REACH).y) / (REACH * REACH)
