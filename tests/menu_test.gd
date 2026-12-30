@@ -128,6 +128,20 @@ func _ready() -> void:
 	var clock := run.clock
 	await _frames(60)
 	_check("clock stands still while paused", run.clock == clock)
+	var view: CarCamera.View = _game.camera.view
+	var moving: Vector3 = _game.car.linear_velocity
+	_game.camera.set_view(CarCamera.View.CHASE)
+	_game.car.linear_velocity = Vector3(30, 0, 0)
+	var seen := []
+	for on: int in [1, 0]:
+		Quality.save_part("blur", on)
+		_game.set_quality(_game.quality)
+		seen.append(_game.stage.ground.get_shader_parameter("smear").length())
+	_check("road blur shows and goes while paused", seen[0] > 0.2 and seen[1] == 0.0)
+	Quality.save_part("blur", -1)
+	_game.car.linear_velocity = moving
+	_game.camera.set_view(view)
+	_game.set_quality(_game.quality)
 	_escape()
 	await _frames(12)
 	_check("Esc again resumes", not get_tree().paused and not menu.visible and run.clock > clock)

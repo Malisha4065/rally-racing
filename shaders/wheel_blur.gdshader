@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode depth_draw_never, shadows_disabled;
+render_mode depth_draw_never;
 // What the eye sees of a fast wheel: spokes and tread smeared into rings.
 // It stands still over the turning wheel and fades in with speed.
 // UV.x = across the tread or out from the hub, 0 to 1. UV2.x = 1 for the tread.

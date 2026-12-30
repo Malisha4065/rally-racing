@@ -274,7 +274,7 @@ func _process(dt: float) -> void:
 	car.model.dash.stage_distance = stage.stage_distance()
 	if _menu_camera.current:
 		_move_menu_camera(dt)
-	stage.ground.set_smear(car.linear_velocity if _blurs_road and camera.current and camera.view == CarCamera.View.CHASE else Vector3.ZERO)
+	_smear_road()
 	camera.can_look = not menu.visible and not autostart
 	steady.watching = run.phase == StageRun.Phase.RUNNING and not menu.visible
 	if weather:
@@ -316,7 +316,13 @@ func set_quality(level: Quality.Level) -> void:
 	_set_weather_detail()
 	_set_spray_detail()
 	_blurs_road = Quality.part_of(level, "blur") == 1
+	if is_loaded:  # Shows at once, even while the game is paused.
+		_smear_road()
 	_fit_window()
+
+
+func _smear_road() -> void:
+	stage.ground.set_smear(car.linear_velocity if _blurs_road and camera.current and camera.view == CarCamera.View.CHASE else Vector3.ZERO)
 
 
 func _set_weather_detail() -> void:

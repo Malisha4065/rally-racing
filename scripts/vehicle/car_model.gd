@@ -103,6 +103,7 @@ var _coils: Array[Node3D] = []
 var _wheel_parts := []  ## For each wheel, what gets dirty.
 var _blurs: Array[WheelBlur] = []
 var _coats: Array[Color] = []
+var _fresh_coat := Color(COATS[Surface.Type.GRAVEL], 0.2)  ## After a wash.
 var _shown_coats: Array[Color] = []
 var _sandy := Color(DESERT_DUST, 0.7)
 var _blur_look := ShaderMaterial.new()
@@ -268,7 +269,7 @@ func _add_wheel(wheel: Car.Wheel, is_left: bool) -> void:
 	dirty.append(blur)
 	_blurs.append(blur)
 	_wheel_parts.append(dirty)
-	_coats.append(Color(COATS[Surface.Type.GRAVEL], 0.2))
+	_coats.append(_fresh_coat)
 	_shown_coats.append(Color(0, 0, 0, -1))
 
 
@@ -336,6 +337,7 @@ func toggle_wipers() -> void:
 
 func wash() -> void:
 	dirt = FRESH_DIRT
+	_coats.fill(_fresh_coat)
 	_show_dirt()
 
 
@@ -401,8 +403,8 @@ func _dirty_wheels(dt: float) -> void:
 ## The dust of the country the car drives in.
 func set_desert() -> void:
 	is_desert = true
-	for i in 4:
-		_coats[i] = Color(DESERT_DUST, 0.35)
+	_fresh_coat = Color(DESERT_DUST, 0.35)
+	_coats.fill(_fresh_coat)
 	for look: String in _materials:
 		if look not in ["screen", "trip", "mirror", "glass", "lens", "lens_red"]:
 			_materials[look].set_shader_parameter("mud_color", DESERT_DUST)

@@ -5,9 +5,10 @@ uniform vec2 smear = vec2(0.0); // East and south metres that the camera travels
 const float SMEAR_FROM = 15.0; // Metres from the eye where it starts to fade,
 const float SMEAR_TO = 26.0; // and where nothing is left of it.
 
-// How much of the smear there is at a distance from the eye, 0 to 1.
+// How much of the smear there is at a distance from the eye, 0 to 1. It grows
+// with speed, so nothing jumps when the car pulls away.
 float smear_at(float eye) {
-	return dot(smear, smear) > 0.0004 ? 1.0 - smoothstep(SMEAR_FROM, SMEAR_TO, eye) : 0.0;
+	return smoothstep(0.02, 0.20, length(smear)) * (1.0 - smoothstep(SMEAR_FROM, SMEAR_TO, eye));
 }
 
 // step_uv: the smear as a step across the texture. Each look at the texture

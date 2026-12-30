@@ -51,6 +51,8 @@ func _ready() -> void:
 	_check("fast wheels are smeared", drive.smeared > 0.9)
 	_check("tyres pick up dust (%.2f)" % _car.model._coats[2].a, _car.model._coats[2].a > 0.45)
 	_check("tyres press into the ground (%.0f mm)" % (rear.sunk * 1000.0), rear.sunk > 0.010 and rear.sunk < 0.045)
+	_car.model.wash()
+	_check("a wash cleans the tyres too", _car.model._coats[2].a < 0.36)
 	pilot.queue_free()
 	await get_tree().physics_frame
 	_car.throttle = 0.0
